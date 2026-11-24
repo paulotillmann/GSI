@@ -1,0 +1,27 @@
+{
+  "meta": {
+    "system": "Favora Webapp Design System",
+    "status": "verified-from-live-css"
+  },
+  "tokens": {
+    "sm": { "value": "9px", "cssVar": "--r-sm", "usage": "Small buttons, filter chips, small icon buttons, dropdown items, subnav links, compact tiles" },
+    "md": { "value": "12px", "cssVar": "--r-md", "usage": "Stat mini-cards, tilemap tiles, brand logo link, inner sub-panels" },
+    "lg": { "value": "18px", "cssVar": "--r-lg", "usage": "Standard cards, KPI tiles, command palette finder" },
+    "xl": { "value": "22px", "cssVar": "--r-xl", "usage": "Modals, slide-over drawers, sign-in card" },
+    "pill": { "value": "99px", "usage": "Delta badges, sidebar/tab counters, toggle switches" },
+    "full": { "value": "50%", "usage": "Avatars, status dots, slider thumbs, stepper dots" }
+  },
+  "componentSpecific": {
+    "controlDefault": "11px",
+    "controlLarge": "13px",
+    "segmentedContainer": "10px",
+    "segmentedButton": "8px",
+    "statusPill": "7px",
+    "statusPillDot": "2px",
+    "checkbox": "6px",
+    "barTop": "6px 6px 2px 2px",
+    "toast": "13px",
+    "mobileSheetTop": "20px 20px 0 0"
+  }
+}
+

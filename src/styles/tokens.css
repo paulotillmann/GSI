@@ -1,0 +1,181 @@
+/*
+ * Favora Webapp Design System — Tokens Oficiais
+ * Fonte única de verdade: webapp-design-system/tokens/*.json e demo/index.html
+ * NÃO alterar paleta, tipografia ou raios sem autorização explícita.
+ */
+
+:root {
+  --font: var(--font-urbanist), "Urbanist", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Tipografia */
+  --fs-2xs: 11px;
+  --fs-xs: 12px;
+  --fs-sm: 12.5px;
+  --fs-md: 13.5px;
+  --fs-base: 14px;
+  --fs-lg: 15px;
+  --fs-xl: 17px;
+  --fs-2xl: 20px;
+  --fs-3xl: 22px;
+  --fs-4xl: 26px;
+  --fs-display: 34px;
+
+  /* Raios */
+  --r-sm: 9px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-xl: 22px;
+
+  /* Movimento & Layout */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --max: 1520px;
+  --gap: 16px;
+  --side-w: 252px;
+  --side-rail: 84px;
+
+  /* Superfícies (Light) */
+  --bg: #efefef;
+  --card: #fcfcfc;
+  --card-2: #f4f4f4;
+  --card-3: rgba(0, 0, 0, 0.059);
+  --solid-2: #e8e8e8;
+  --paper: #fdfdfd;
+  --paper-ink: #111111;
+
+  /* Texto & Bordas (Light) */
+  --ink: #111111;
+  --ink-2: #333333;
+  --muted: #5f5f5f;
+  --line: rgba(0, 0, 0, 0.078);
+  --line-2: rgba(0, 0, 0, 0.149);
+
+  /* Elevação (Light) */
+  --shadow: 0 1px 1px rgba(0, 0, 0, 0.039), 0 10px 26px -18px rgba(0, 0, 0, 0.302);
+  --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.078), 0 34px 70px -26px rgba(0, 0, 0, 0.4);
+
+  /* Sidebar (sempre escura) */
+  --side-bg: #0d0d0d;
+  --side-ink: #f5f5f5;
+  --side-muted: #a3a3a3;
+  --side-line: rgba(255, 255, 255, 0.11);
+  --side-hover: rgba(255, 255, 255, 0.059);
+  --side-pill: #262626;
+  --side-card: rgba(255, 255, 255, 0.051);
+
+  /* Marca & Vermilion Cirúrgico (Light) */
+  --accent: #111111;
+  --accent-hi: #000000;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(0, 0, 0, 0.071);
+  --accent-text: #111111;
+
+  --hl: #f0541a;
+  --hl-ink: #ffffff;
+  --hl-soft: rgba(240, 84, 26, 0.122);
+  --hl-text: #b33a0b;
+
+  /* Dados & Semântica (Light) */
+  --data: #1c1c1c;
+  --data-2: #9a9a9a;
+  --data-3: #5f5f5f;
+
+  --good: #17744b;
+  --bad: #b42318;
+  --warn: #855400;
+  --info: #1f5bbd;
+
+  --good-soft: rgba(30, 140, 90, 0.129);
+  --bad-soft: rgba(205, 45, 30, 0.11);
+  --warn-soft: rgba(226, 160, 18, 0.169);
+  --info-soft: rgba(43, 108, 214, 0.122);
+
+  --up: #17744b;
+  --down: #b42318;
+
+  /* KPI Tiles & Avatares (Light) */
+  --tile-1: #e6e6e6;
+  --tile-2: #ebebeb;
+  --tile-3: #e3e3e3;
+  --tile-4: #e9e9e9;
+  --tile-5: #e5e5e5;
+  --tile-ink: #111111;
+  --tile-muted: rgba(0, 0, 0, 0.639);
+
+  --h0: #e2e2e2;
+  --h1: #d6d6d6;
+  --h2: #ebebeb;
+  --h3: #dcdcdc;
+  --mono-ink: #111111;
+
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #0b0b0b;
+  --card: #161616;
+  --card-2: #1d1d1d;
+  --card-3: rgba(255, 255, 255, 0.071);
+  --solid-2: #262626;
+
+  --ink: #f2f2f2;
+  --ink-2: #d4d4d4;
+  --muted: #a3a3a3;
+  --line: rgba(255, 255, 255, 0.078);
+  --line-2: rgba(255, 255, 255, 0.149);
+
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 30px -20px rgba(0, 0, 0, 0.851);
+  --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.502), 0 40px 80px -28px rgba(0, 0, 0, 0.902);
+
+  --side-bg: #000000;
+  --side-ink: #f2f2f2;
+  --side-muted: #9c9c9c;
+  --side-line: rgba(255, 255, 255, 0.102);
+  --side-hover: rgba(255, 255, 255, 0.059);
+  --side-pill: #1f1f1f;
+  --side-card: rgba(255, 255, 255, 0.039);
+
+  --accent: #f2f2f2;
+  --accent-hi: #ffffff;
+  --accent-ink: #0b0b0b;
+  --accent-soft: rgba(255, 255, 255, 0.09);
+  --accent-text: #f2f2f2;
+
+  --hl: #ff6a33;
+  --hl-ink: #120500;
+  --hl-soft: rgba(255, 106, 51, 0.149);
+  --hl-text: #ff8b5f;
+
+  --data: #ececec;
+  --data-2: #6e6e6e;
+  --data-3: #a3a3a3;
+
+  --good: #57d394;
+  --bad: #ff7b6e;
+  --warn: #f3b950;
+  --info: #7fb0ff;
+
+  --good-soft: rgba(70, 200, 130, 0.141);
+  --bad-soft: rgba(255, 110, 95, 0.141);
+  --warn-soft: rgba(243, 185, 80, 0.141);
+  --info-soft: rgba(110, 165, 255, 0.149);
+
+  --up: #57d394;
+  --down: #ff7b6e;
+
+  --tile-1: #1f1f1f;
+  --tile-2: #1c1c1c;
+  --tile-3: #222222;
+  --tile-4: #1e1e1e;
+  --tile-5: #202020;
+  --tile-ink: #f2f2f2;
+  --tile-muted: rgba(242, 242, 242, 0.678);
+
+  --h0: #2e2e2e;
+  --h1: #3a3a3a;
+  --h2: #333333;
+  --h3: #404040;
+  --mono-ink: #f2f2f2;
+
+  color-scheme: dark;
+}
+

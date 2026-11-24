@@ -1,0 +1,38 @@
+{
+  "meta": {
+    "system": "Favora Webapp Design System",
+    "status": "verified-from-live-css"
+  },
+  "elevation": {
+    "cardDefaultLight": {
+      "value": "inset 0 0 0 1px rgba(0, 0, 0, 0.08), 0 1px 1px rgba(0, 0, 0, 0.04), 0 10px 26px -18px rgba(0, 0, 0, 0.30)",
+      "cssVar": "--shadow (combined with --line inset)"
+    },
+    "cardDefaultDark": {
+      "value": "inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.40), 0 14px 30px -20px rgba(0, 0, 0, 0.85)",
+      "cssVar": "--shadow (combined with --line inset)"
+    },
+    "floatingLargeLight": {
+      "value": "0 2px 6px rgba(0, 0, 0, 0.08), 0 34px 70px -26px rgba(0, 0, 0, 0.40)",
+      "cssVar": "--shadow-lg",
+      "usage": "Modals, drawers, popovers, command palette, toasts, sign-in card"
+    },
+    "floatingLargeDark": {
+      "value": "0 2px 6px rgba(0, 0, 0, 0.50), 0 40px 80px -28px rgba(0, 0, 0, 0.90)",
+      "cssVar": "--shadow-lg"
+    },
+    "primaryButtonGlow": {
+      "value": "0 8px 18px -10px var(--accent)"
+    },
+    "segmentedThumb": {
+      "value": "drop-shadow(rgba(0, 0, 0, 0.12) 0px 1px 2px)"
+    }
+  },
+  "focusAndValidation": {
+    "keyboardFocusVisible": "2px solid var(--hl) (outline-offset: 2px)",
+    "inputFocus": "inset 0 0 0 1.5px var(--ink), 0 0 0 4px var(--hl-soft)",
+    "inputError": "inset 0 0 0 1.5px var(--bad)",
+    "tilemapSelected": "inset 0 0 0 2.5px var(--ink), 0 8px 18px -10px rgba(0, 0, 0, 0.40)"
+  }
+}
+

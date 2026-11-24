@@ -1,0 +1,114 @@
+{
+  "meta": {
+    "system": "Favora Webapp Design System",
+    "status": "verified-from-live-dom-and-css",
+    "fontSource": "https://fonts.googleapis.com/css2?family=Urbanist:wght@400..700&display=swap"
+  },
+  "fontFamily": {
+    "sans": "\"Urbanist\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+    "fallbackEquivalent": "Plus Jakarta Sans or DM Sans (if Urbanist is unavailable)",
+    "numericVariant": "tabular-nums"
+  },
+  "fontWeights": {
+    "regular": 400,
+    "medium": 500,
+    "semibold": 600,
+    "bold": 700
+  },
+  "scale": {
+    "2xs": { "px": "11px", "rem": "0.6875rem", "cssVar": "--fs-2xs" },
+    "xs": { "px": "12px", "rem": "0.75rem", "cssVar": "--fs-xs" },
+    "sm": { "px": "12.5px", "rem": "0.78125rem", "cssVar": "--fs-sm" },
+    "md": { "px": "13.5px", "rem": "0.84375rem", "cssVar": "--fs-md" },
+    "base": { "px": "14px", "rem": "0.875rem", "cssVar": "--fs-base" },
+    "lg": { "px": "15px", "rem": "0.9375rem", "cssVar": "--fs-lg" },
+    "xl": { "px": "17px", "rem": "1.0625rem", "cssVar": "--fs-xl" },
+    "2xl": { "px": "20px", "rem": "1.25rem", "cssVar": "--fs-2xl" },
+    "3xl": { "px": "22px", "rem": "1.375rem", "cssVar": "--fs-3xl" },
+    "4xl": { "px": "26px", "rem": "1.625rem", "cssVar": "--fs-4xl" },
+    "display": { "px": "34px", "rem": "2.125rem", "cssVar": "--fs-display" }
+  },
+  "roles": {
+    "pageTitleH1": {
+      "fontSize": "clamp(28px, 2.6vw, 38px)",
+      "computed1440": "38px",
+      "fontWeight": 600,
+      "lineHeight": 1.04,
+      "letterSpacing": "-0.025em"
+    },
+    "signInH1": {
+      "fontSize": "30px",
+      "fontWeight": 600,
+      "lineHeight": 1.15,
+      "letterSpacing": "-0.025em"
+    },
+    "drawerHeadingH2": {
+      "fontSize": "22px",
+      "mobileFontSize": "20px",
+      "fontWeight": 700,
+      "lineHeight": 1.15,
+      "letterSpacing": "-0.02em"
+    },
+    "modalHeadingH2": {
+      "fontSize": "20px",
+      "fontWeight": 700,
+      "lineHeight": 1.2,
+      "letterSpacing": "-0.015em"
+    },
+    "cardHeadingH2H3": {
+      "fontSize": "15px",
+      "fontWeight": 600,
+      "lineHeight": 1.25,
+      "letterSpacing": "-0.005em"
+    },
+    "kpiDisplayPercent": {
+      "fontSize": "34px",
+      "fontWeight": 600,
+      "lineHeight": 1,
+      "letterSpacing": "-0.03em"
+    },
+    "kpiValue": {
+      "fontSize": "22px",
+      "mobileFontSize": "18px",
+      "fontWeight": 600,
+      "lineHeight": 1.1,
+      "letterSpacing": "-0.01em"
+    },
+    "bodyDefault": {
+      "fontSize": "14px",
+      "fontWeight": 500,
+      "lineHeight": 1.45,
+      "letterSpacing": "normal"
+    },
+    "navAndControlLabel": {
+      "fontSize": "13.5px",
+      "fontWeight": 600,
+      "lineHeight": 1.45,
+      "letterSpacing": "normal"
+    },
+    "tableHeader": {
+      "fontSize": "12px",
+      "fontWeight": 600,
+      "lineHeight": 1.35,
+      "letterSpacing": "normal"
+    },
+    "tableCell": {
+      "fontSize": "13.5px",
+      "fontWeight": 600,
+      "lineHeight": 1.45,
+      "mutedWeight": 500
+    },
+    "sectionGroupUppercase": {
+      "fontSize": "11px",
+      "fontWeight": 700,
+      "textTransform": "uppercase",
+      "letterSpacing": "0.08em"
+    },
+    "chartAxisTick": {
+      "fontSize": "11px",
+      "fontWeight": 600,
+      "lineHeight": 1.2
+    }
+  }
+}
+

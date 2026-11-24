@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visão geral — Demonstração do Design System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --font: "Urbanist", system-ui, -apple-system, "Segoe UI", sans-serif;
+      --fs-2xs: 11px; --fs-xs: 12px; --fs-sm: 12.5px; --fs-md: 13.5px;
+      --fs-base: 14px; --fs-lg: 15px; --fs-xl: 17px; --fs-2xl: 20px;
+      --fs-3xl: 22px; --fs-4xl: 26px; --fs-display: 34px;
+      --r-sm: 9px; --r-md: 12px; --r-lg: 18px; --r-xl: 22px;
+      --ease: cubic-bezier(.22, 1, .36, 1);
+      --max: 1520px; --gap: 16px; --side-w: 252px; --side-rail: 84px;
+      --bg: #efefef; --card: #fcfcfc; --card-2: #f4f4f4; --card-3: #0000000f; --solid-2: #e8e8e8;
+      --ink: #111; --ink-2: #333; --muted: #5f5f5f; --line: #00000014; --line-2: #00000026;
+      --shadow: 0 1px 1px #0000000a, 0 10px 26px -18px #0000004d;
+      --shadow-lg: 0 2px 6px #00000014, 0 34px 70px -26px #0006;
+      --side-bg: #0d0d0d; --side-ink: #f5f5f5; --side-muted: #a3a3a3;
+      --side-line: #ffffff1c; --side-hover: #ffffff0f; --side-pill: #262626; --side-card: #ffffff0d;
+      --accent: #111; --accent-hi: #000; --accent-ink: #fff; --accent-soft: #00000012; --accent-text: #111;
+      --hl: #f0541a; --hl-ink: #fff; --hl-soft: #f0541a1f; --hl-text: #b33a0b;
+      --data: #1c1c1c; --data-2: #9a9a9a; --data-3: #5f5f5f;
+      --good: #17744b; --bad: #b42318; --warn: #855400; --info: #1f5bbd;
+      --good-soft: #1e8c5a21; --bad-soft: #cd2d1e1c; --warn-soft: #e2a0122b; --info-soft: #2b6cd61f;
+      --up: #17744b; --down: #b42318;
+      --tile-1: #e6e6e6; --tile-2: #ebebeb; --tile-3: #e3e3e3; --tile-4: #e9e9e9; --tile-5: #e5e5e5;
+      --tile-ink: #111; --tile-muted: #000000a3;
+      --h0: #e2e2e2; --h1: #d6d6d6; --h2: #ebebeb; --h3: #dcdcdc; --mono-ink: #111;
+      --paper: #fdfdfd; --paper-ink: #111;
+      color-scheme: light;
+    }
+    [data-theme="dark"] {
+      --bg: #0b0b0b; --card: #161616; --card-2: #1d1d1d; --card-3: #ffffff12; --solid-2: #262626;
+      --ink: #f2f2f2; --ink-2: #d4d4d4; --muted: #a3a3a3; --line: #ffffff14; --line-2: #ffffff26;
+      --shadow: 0 1px 2px #0006, 0 14px 30px -20px #000000d9;
+      --shadow-lg: 0 2px 6px #00000080, 0 40px 80px -28px #000000e6;
+      --side-bg: #000; --side-ink: #f2f2f2; --side-muted: #9c9c9c;
+      --side-line: #ffffff1a; --side-hover: #ffffff0f; --side-pill: #1f1f1f; --side-card: #ffffff0a;
+      --accent: #f2f2f2; --accent-hi: #fff; --accent-ink: #0b0b0b; --accent-soft: #ffffff17; --accent-text: #f2f2f2;
+      --hl: #ff6a33; --hl-ink: #120500; --hl-soft: #ff6a3326; --hl-text: #ff8b5f;
+      --data: #ececec; --data-2: #6e6e6e; --data-3: #a3a3a3;
+      --good: #57d394; --bad: #ff7b6e; --warn: #f3b950; --info: #7fb0ff;
+      --good-soft: #46c88224; --bad-soft: #ff6e5f24; --warn-soft: #f3b95024; --info-soft: #6ea5ff26;
+      --up: #57d394; --down: #ff7b6e;
+      --tile-1: #1f1f1f; --tile-2: #1c1c1c; --tile-3: #222; --tile-4: #1e1e1e; --tile-5: #202020;
+      --tile-ink: #f2f2f2; --tile-muted: #f2f2f2ad;
+      --h0: #2e2e2e; --h1: #3a3a3a; --h2: #333; --h3: #404040; --mono-ink: #f2f2f2;
+      color-scheme: dark;
+    }
+
+    *, ::before, ::after { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font: 500 14px/1.45 var(--font); font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased; overflow-x: hidden;
+    }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; background: transparent; border: 0; padding: 0; }
+    a { color: inherit; text-decoration: none; }
+    h1, h2, h3, h4, p { margin: 0; }
+    small { font-size: var(--fs-xs); }
+    svg { flex: 0 0 auto; }
+    :focus-visible { outline: 2px solid var(--hl); outline-offset: 2px; border-radius: 8px; }
+    .skip { position: fixed; top: -60px; left: 12px; z-index: 100; background: var(--ink); color: var(--bg); padding: 10px 14px; border-radius: 10px; font-weight: 600; }
+    .skip:focus { top: 12px; }
+    .ico { width: 20px; height: 20px; fill: none; stroke: currentcolor; stroke-width: 1.7px; stroke-linecap: round; stroke-linejoin: round; }
+    .ico--sm { width: 16px; height: 16px; }
+    .muted { color: var(--muted); }
+    [hidden] { display: none !important; }
+
+    /* Shell */
+    .app { min-height: 100dvh; position: relative; }
+    .side {
+      position: fixed; inset: 0 auto 0 0; z-index: 30; width: var(--side-w);
+      background: var(--side-bg); color: var(--side-ink);
+      display: flex; flex-direction: column; gap: 10px; padding: 16px 14px 14px;
+    }
+    [data-theme="dark"] .side { box-shadow: inset -1px 0 0 var(--side-line); }
+    html.is-rail .side { width: var(--side-rail); padding: 16px 12px 14px; }
+    .side__head { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 2px; }
+    .brand { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; border-radius: 12px; }
+    .mark { width: 38px; height: 38px; border-radius: 12px; background: var(--hl); color: var(--hl-ink); display: grid; place-items: center; flex: 0 0 auto; }
+    .mark svg { width: 21px; height: 21px; stroke-width: 2.2px; }
+    .brand__text b { display: block; font-size: 21px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
+    .brand__text small { display: block; margin-top: 4px; font-size: var(--fs-2xs); font-weight: 600; color: var(--side-muted); }
+    .collapse {
+      width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex: 0 0 auto;
+      background: var(--side-card); color: var(--side-ink); box-shadow: inset 0 0 0 1px var(--side-line);
+    }
+    .collapse:hover { background: var(--side-pill); }
+    html.is-rail .side__head { flex-direction: column; gap: 10px; padding: 0; }
+    html.is-rail .brand__text { display: none; }
+    html.is-rail .collapse svg { transform: scaleX(-1); }
+
+    .snav { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 4px; margin: 0 -4px; padding: 0 4px; }
+    .snav::-webkit-scrollbar { display: none; }
+    .snav__group { display: flex; flex-direction: column; gap: 2px; }
+    .snav__group--end { margin-top: auto; padding-top: 8px; }
+    .side__group { font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--side-muted); padding: 8px 12px 3px; }
+    html.is-rail .side__group { height: 1px; margin: 7px 16px; padding: 0; font-size: 0; background: var(--side-line); }
+
+    .snav__item {
+      height: 38px; padding: 0 12px; border-radius: 11px; display: flex; align-items: center; gap: 12px;
+      font-size: var(--fs-md); font-weight: 600; color: var(--side-ink); white-space: nowrap; position: relative;
+    }
+    .snav__item > .ico { color: var(--side-muted); }
+    .snav__item:hover { background: var(--side-hover); }
+    .snav__item[aria-current="page"] { background: var(--side-pill); }
+    .snav__item[aria-current="page"]::before {
+      content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--hl);
+    }
+    .snav__item[aria-current="page"] > .ico { color: var(--hl); }
+    .snav__label { flex: 1; text-align: left; }
+    .snav__count {
+      min-width: 22px; height: 20px; padding: 0 7px; border-radius: 99px;
+      background: var(--hl); color: var(--hl-ink); font-size: var(--fs-2xs); font-weight: 700; display: inline-grid; place-items: center;
+    }
+    html.is-rail .snav__item { justify-content: center; height: 44px; padding: 0; }
+    html.is-rail .snav__item::before { display: none; }
+    html.is-rail .snav__label { display: none; }
+    html.is-rail .snav__count { position: absolute; top: 8px; right: 14px; width: 8px; min-width: 0; height: 8px; padding: 0; font-size: 0; box-shadow: 0 0 0 2px var(--side-bg); }
+
+    .side__foot { border-top: 1px solid var(--side-line); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .side__goal {
+      display: block; width: 100%; border-radius: 14px; padding: 10px 12px 11px;
+      background: var(--side-card); box-shadow: inset 0 0 0 1px var(--side-line);
+    }
+    .side__goal:hover { background: var(--side-pill); }
+    .side__goal-head { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 600; color: var(--side-muted); }
+    .side__goal-head .ico { width: 16px; height: 16px; color: var(--hl); flex: 0 0 auto; }
+    .side__goal-head em { font-style: normal; white-space: nowrap; }
+    .side__goal-head span { margin-left: auto; color: var(--side-ink); font-weight: 700; white-space: nowrap; font-size: var(--fs-2xs); }
+    .side__goal-head span small { color: var(--side-muted); font-size: var(--fs-2xs); font-weight: 600; white-space: nowrap; }
+    .side__goal .meter { margin-top: 8px; height: 7px; background: var(--side-line); }
+    .side__goal-days { display: block; margin-top: 6px; font-size: var(--fs-2xs); font-weight: 600; color: var(--side-muted); }
+    html.is-rail .side__goal { display: grid; place-items: center; height: 44px; padding: 0; }
+    html.is-rail .side__goal > :not(.side__goal-head), html.is-rail .side__goal-head > :not(.ico) { display: none; }
+
+    .side__me {
+      width: 100%; text-align: left; border-radius: 13px; padding: 7px; display: flex; align-items: center; gap: 10px;
+      background: var(--side-card); box-shadow: inset 0 0 0 1px var(--side-line);
+    }
+    .side__me:hover { background: var(--side-pill); }
+    .side__me .cell__text { flex: 1; min-width: 0; }
+    .side__me .cell__text b { display: block; font-size: var(--fs-md); font-weight: 600; }
+    .side__me .cell__text small { display: block; color: var(--side-muted); }
+    html.is-rail .side__me { justify-content: center; padding: 6px; }
+    html.is-rail .side__me .cell__text, html.is-rail .side__me > .ico { display: none; }
+
+    /* Main + Sticky Topbar */
+    .main { margin-left: var(--side-w); min-height: 100vh; display: flex; flex-direction: column; min-width: 0; }
+    html.is-rail .main { margin-left: var(--side-rail); }
+    .top { position: sticky; top: 0; z-index: 20; background: var(--bg); }
+    .top__in { max-width: var(--max); min-height: 68px; margin: 0 auto; padding: 0 28px; display: flex; align-items: center; gap: 12px; }
+    .crumbs { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: var(--fs-md); font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; }
+    .crumbs b { color: var(--ink); font-weight: 600; }
+    .crumbs .ico { width: 14px; height: 14px; }
+    .top__menu, .top__brand, .top__title { display: none; }
+    .tools { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+
+    .topsearch {
+      width: clamp(200px, 22vw, 300px); height: 40px; padding: 0 7px 0 12px; border-radius: 11px;
+      background: var(--card); color: var(--muted); font-size: var(--fs-md); font-weight: 500;
+      box-shadow: inset 0 0 0 1px var(--line), var(--shadow); display: inline-flex; align-items: center; gap: 9px;
+    }
+    .topsearch:hover { color: var(--ink); }
+    .topsearch > span:not(.kbd) { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kbd {
+      min-width: 26px; height: 24px; padding: 0 6px; border-radius: 7px; background: var(--card);
+      box-shadow: inset 0 0 0 1px var(--line-2); font-size: var(--fs-2xs); font-weight: 700; color: var(--muted); display: inline-grid; place-items: center;
+    }
+    .clockpill {
+      height: 40px; padding: 0 13px; border-radius: 11px; background: var(--card);
+      box-shadow: inset 0 0 0 1px var(--line), var(--shadow); display: inline-flex; align-items: center; gap: 8px;
+      font-size: var(--fs-sm); font-weight: 600; white-space: nowrap;
+    }
+    .clockpill__date { color: var(--muted); }
+    .live { width: 8px; height: 8px; border-radius: 50%; background: var(--good); display: inline-block; position: relative; flex: 0 0 auto; }
+    .live::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; background: var(--good); opacity: 0.25; animation: breathe 2s ease-in-out infinite; }
+    @keyframes breathe { 0%, 100% { opacity: 0.1; } 50% { opacity: 0.45; } }
+
+    .ibtn {
+      width: 40px; height: 40px; border-radius: 11px; background: var(--card); color: var(--ink);
+      box-shadow: inset 0 0 0 1px var(--line), var(--shadow); display: grid; place-items: center; position: relative; flex: 0 0 auto;
+    }
+    .ibtn:hover { background: var(--card-2); }
+    .ibtn--sm { width: 32px; height: 32px; border-radius: 9px; }
+    .ibtn--flat { background: transparent; box-shadow: none; }
+    .ibtn--flat:hover { background: var(--card-2); }
+    .ibtn__badge {
+      position: absolute; top: 5px; right: 5px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 99px;
+      background: var(--accent); color: var(--accent-ink); font-size: var(--fs-2xs); font-weight: 700;
+      box-shadow: 0 0 0 2px var(--card); display: grid; place-items: center;
+    }
+
+    .btn {
+      height: 40px; padding: 0 16px; border-radius: 11px; background: var(--card); color: var(--ink);
+      box-shadow: inset 0 0 0 1px var(--line-2); font-size: var(--fs-md); font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap;
+    }
+    .btn:hover { background: var(--card-2); }
+    .btn svg { width: 18px; height: 18px; }
+    .btn--primary { background: var(--accent); color: var(--accent-ink); box-shadow: 0 8px 18px -10px var(--accent); }
+    .btn--primary:hover { background: var(--accent-hi); }
+    .btn--sm { height: 32px; padding: 0 12px; font-size: var(--fs-sm); border-radius: 9px; }
+    .linkbtn { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); text-decoration: underline; text-decoration-color: var(--hl); text-underline-offset: 3px; white-space: nowrap; }
+
+    /* Content & Page Header */
+    .content { width: 100%; max-width: var(--max); margin: 0 auto; padding: 6px 28px 48px; flex: 1; min-width: 0; }
+    .phead { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; margin: 8px 0 20px; }
+    .phead__text { flex: 1 1 260px; min-width: 0; }
+    .phead h1 { font-size: clamp(28px, 2.6vw, 38px); font-weight: 600; line-height: 1.04; letter-spacing: -0.025em; }
+    .phead p { margin-top: 8px; color: var(--muted); font-size: var(--fs-base); max-width: 72ch; }
+    .phead p b { color: var(--ink); font-weight: 600; }
+    .phead__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    /* KPIs */
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); margin-bottom: var(--gap); }
+    .kpi {
+      min-height: 124px; border-radius: var(--r-lg); padding: 16px 18px 14px; background: var(--tile-1);
+      color: var(--tile-ink); box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column;
+    }
+    .kpi--2 { background: var(--tile-2); } .kpi--3 { background: var(--tile-3); } .kpi--4 { background: var(--tile-4); }
+    .kpi__label { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); font-weight: 600; color: var(--tile-muted); }
+    .kpi__label svg { width: 17px; height: 17px; }
+    .kpi__value { margin-top: 10px; font-size: var(--fs-3xl); font-weight: 600; line-height: 1.1; letter-spacing: -0.01em; }
+    .kpi__unit { font-size: var(--fs-md); font-weight: 600; color: var(--tile-muted); }
+    .kpi__foot { margin-top: auto; padding-top: 8px; display: flex; align-items: flex-end; gap: 8px; font-size: var(--fs-xs); font-weight: 600; color: var(--tile-muted); }
+    .kpi__foot .spark { width: 92px; height: 30px; margin-left: auto; display: block; overflow: visible; }
+    .spark path { fill: none; stroke: currentcolor; stroke-width: 1.8px; stroke-linecap: round; stroke-linejoin: round; }
+    .spark .spark__area { stroke: none; fill: currentcolor; opacity: 0.12; }
+    .delta { display: inline-flex; align-items: center; gap: 2px; padding: 2px 7px; border-radius: 99px; font-size: var(--fs-2xs); font-weight: 700; white-space: nowrap; }
+    .delta--up { color: #0d5a31; background: rgba(255, 255, 255, 0.62); }
+    .delta--down { color: #8e1a26; background: rgba(255, 255, 255, 0.62); }
+    [data-theme="dark"] .delta--up { color: #8fe3b6; background: rgba(0, 0, 0, 0.25); }
+    [data-theme="dark"] .delta--down { color: #ffadb6; background: rgba(0, 0, 0, 0.25); }
+
+    /* Cards & Overview Rows */
+    .card { background: var(--card); border-radius: var(--r-lg); padding: 18px 20px 20px; box-shadow: inset 0 0 0 1px var(--line), var(--shadow); min-width: 0; position: relative; }
+    .card--flush { padding: 0; }
+    .chead { display: flex; align-items: center; gap: 10px; min-height: 32px; margin-bottom: 14px; }
+    .card--flush > .chead { padding: 16px 20px 0; }
+    .chead__text { flex: 1; min-width: 0; }
+    .chead h2 { font-size: var(--fs-lg); font-weight: 600; line-height: 1.25; letter-spacing: -0.005em; display: flex; align-items: center; gap: 8px; }
+    .chead p { font-size: var(--fs-sm); color: var(--muted); margin-top: 2px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--fs-sm); font-weight: 600; color: var(--muted); }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { width: 10px; height: 10px; border-radius: 3px; background: var(--k, var(--accent)); }
+
+    .ov-row { display: grid; gap: var(--gap); margin-bottom: var(--gap); }
+    .ov-row--a { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+    .ov-row--b { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.95fr) minmax(0, 1.1fr); }
+
+    /* Bar Chart */
+    .bars { height: 316px; padding: 4px 0 26px 44px; position: relative; }
+    .bars__grid { position: absolute; inset: 4px 0 26px; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+    .bars__grid div { height: 0; border-top: 1px dashed var(--line-2); position: relative; }
+    .bars__grid div:last-child { border-top-style: solid; }
+    .bars__grid span { position: absolute; left: 0; top: -8px; font-size: var(--fs-2xs); font-weight: 600; color: var(--muted); }
+    .bars__cols { display: flex; align-items: stretch; gap: 6px; height: 100%; position: relative; }
+    .bars__col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; position: relative; cursor: pointer; }
+    .bars__track { flex: 1; width: 100%; max-width: 46px; display: flex; align-items: flex-end; justify-content: center; position: relative; }
+    .bars__bar, .bars__ghost { position: absolute; bottom: 0; height: 100%; transform-origin: 50% 100%; border-radius: 6px 6px 2px 2px; transition: background 150ms var(--ease); }
+    .bars__ghost { left: 4%; right: 4%; background: var(--card-3); }
+    .bars__bar { left: 18%; right: 18%; background: color-mix(in oklab, var(--data) 62%, var(--card)); }
+    .bars__col:hover .bars__bar { background: var(--data); }
+    .bars__col.is-hi .bars__bar { background: var(--hl); }
+    .bars__label { position: absolute; bottom: -22px; left: 50%; translate: -50%; font-size: var(--fs-2xs); font-weight: 600; color: var(--muted); white-space: nowrap; }
+    .bars__col.is-hi .bars__label { color: var(--hl-text); font-weight: 700; }
+    .charttip {
+      position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 5; pointer-events: none;
+      background: #1c1b1f; color: #f4f2ee; border-radius: 9px; padding: 7px 10px; box-shadow: var(--shadow);
+      display: none; flex-direction: column; gap: 1px; white-space: nowrap;
+    }
+    [data-theme="dark"] .charttip { background: #f2f0ec; color: #1c1b1f; }
+    .bars__col:hover .charttip { display: flex; }
+    .charttip b { font-size: var(--fs-md); font-weight: 700; }
+    .charttip small { font-size: var(--fs-2xs); font-weight: 600; opacity: 0.75; }
+
+    /* Feeds & Rows */
+    .ptile { width: 38px; height: 38px; border-radius: 11px; background: var(--card-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-2); display: grid; place-items: center; flex: 0 0 auto; }
+    .ptile--sm { width: 30px; height: 30px; border-radius: 9px; }
+    .ptile--sm svg { width: 16px; height: 16px; }
+    .ov-feed__list { display: flex; flex-direction: column; }
+    .ov-feed__row { display: flex; align-items: center; gap: 12px; padding: 9px 8px; margin: 0 -8px; border-radius: 11px; border-bottom: 1px solid var(--line); }
+    .ov-feed__row:last-child { border-bottom: 0; }
+    .ov-feed__row:hover { background: var(--card-2); }
+    .cell__text { flex: 1; min-width: 0; }
+    .cell__text b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cell__text b small { color: var(--muted); font-weight: 500; font-size: var(--fs-sm); }
+    .cell__text small { display: block; color: var(--muted); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ov-feed__end { text-align: right; flex: 0 0 auto; }
+    .ov-feed__end b { display: block; font-weight: 600; }
+    .ov-feed__end small { color: var(--muted); font-weight: 600; white-space: nowrap; }
+
+    .ov-low__row { display: grid; grid-template-columns: 30px minmax(0, 1fr) 80px auto; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+    .ov-low__row:last-child { border-bottom: 0; }
+    .meter { display: block; height: 8px; border-radius: 8px; background: var(--card-3); position: relative; overflow: hidden; }
+    .meter i { position: absolute; inset: 0; border-radius: inherit; background: var(--hl); transform-origin: 0 center; }
+    .meter.is-warn i { background: var(--warn); }
+    .meter.is-bad i { background: var(--down); }
+
+    /* Goal Ring */
+    .ov-goal__body { display: flex; align-items: center; gap: 22px; }
+    .ring { width: 148px; height: 148px; display: inline-grid; place-items: center; position: relative; flex: 0 0 auto; }
+    .ring svg { position: absolute; inset: 0; }
+    .ring__track { fill: none; stroke: var(--card-3); }
+    .ring__arc { fill: none; stroke: var(--hl); stroke-linecap: round; }
+    .ring__in { text-align: center; line-height: 1.1; position: relative; display: flex; flex-direction: column; align-items: center; }
+    .ov-goal__pct { font-size: var(--fs-display); font-weight: 600; letter-spacing: -0.03em; line-height: 1; }
+    .ring__in small { color: var(--muted); font-weight: 600; margin-top: 4px; }
+    .dl { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; margin: 0; }
+    .dl > div { display: contents; }
+    .dl dt { color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
+    .dl dd { margin: 0; text-align: right; font-weight: 600; white-space: nowrap; }
+    .pill { height: 24px; padding: 0 9px; border-radius: 7px; font-size: var(--fs-xs); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; background: var(--card-3); color: var(--ink-2); white-space: nowrap; }
+    .pill::before { content: ""; width: 6px; height: 6px; border-radius: 2px; background: currentcolor; }
+    .pill--plain::before { display: none; }
+    .pill--accent { background: var(--hl-soft); color: var(--hl-text); }
+    .pill--good { background: var(--good-soft); color: var(--good); }
+    .pill--warn { background: var(--warn-soft); color: var(--warn); }
+    .pill--bad { background: var(--bad-soft); color: var(--bad); }
+
+    .ov-wait__row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+    .ov-wait__row:last-child { border-bottom: 0; }
+    .tone--accent { background: var(--hl-soft); color: var(--hl-text); }
+    .tone--bad { background: var(--bad-soft); color: var(--bad); }
+    .tone--warn { background: var(--warn-soft); color: var(--warn); }
+
+    /* Orders Table Showcase */
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .inwrap { position: relative; display: flex; align-items: center; flex: 1 1 240px; max-width: 340px; }
+    .inwrap > .ico { position: absolute; left: 12px; width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
+    .input, .select {
+      width: 100%; height: 42px; padding: 0 13px; border: 0; border-radius: 11px;
+      background: var(--card); box-shadow: inset 0 0 0 1px var(--line-2); font-size: var(--fs-base); font-weight: 500;
+    }
+    [data-theme="dark"] .input, [data-theme="dark"] .select { background: var(--card-2); }
+    .inwrap .input { padding-left: 38px; }
+    .input:focus, .select:focus { outline: none; box-shadow: inset 0 0 0 1.5px var(--ink), 0 0 0 4px var(--hl-soft); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      height: 32px; padding: 0 12px; border-radius: 9px; background: var(--card); color: var(--muted);
+      box-shadow: inset 0 0 0 1px var(--line); font-size: var(--fs-sm); font-weight: 600; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+    .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; font-size: var(--fs-2xs); font-weight: 700; display: inline-grid; place-items: center; background: var(--card-3); }
+    .chip[aria-pressed="true"] .badge { background: rgba(128,128,128,0.22); }
+
+    .table-wrap { overflow-x: auto; }
+    .table { width: 100%; border-collapse: collapse; font-size: var(--fs-md); }
+    .table th { text-align: left; padding: 10px 14px; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); }
+    .table td { padding: 11px 14px; border-bottom: 1px solid var(--line); font-weight: 600; vertical-align: middle; }
+    .table tr:last-child td { border-bottom: 0; }
+    .table tbody tr.is-click { cursor: pointer; }
+    .table tbody tr.is-click:hover td { background: var(--card-2); }
+    .table .r { text-align: right; }
+    .av { width: 34px; height: 34px; border-radius: 50%; background: var(--h0); color: var(--mono-ink); font-size: var(--fs-xs); font-weight: 700; display: grid; place-items: center; flex: 0 0 auto; }
+    .cell { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+    /* Drawer, Modal, Toast */
+    .scrim { position: fixed; inset: 0; z-index: 60; background: rgba(20, 18, 14, 0.36); }
+    [data-theme="dark"] .scrim { background: rgba(0, 0, 0, 0.6); }
+    .drawer {
+      position: fixed; top: 10px; bottom: 10px; right: 10px; z-index: 61; width: min(480px, calc(100vw - 20px));
+      background: var(--card); border-radius: var(--r-xl); box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--line);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .drawer__head { padding: 20px 20px 14px 24px; border-bottom: 1px solid var(--line); display: flex; align-items: flex-start; gap: 12px; }
+    .drawer__head h2 { font-size: var(--fs-3xl); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+    .drawer__head p { font-size: var(--fs-sm); color: var(--muted); margin-top: 4px; }
+    .drawer__body { flex: 1; padding: 20px 24px 28px; overflow-y: auto; }
+    .drawer__foot { padding: 14px 20px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; }
+
+    .steps { display: flex; list-style: none; padding: 0; margin: 0 0 22px; }
+    .steps li { flex: 1; display: flex; flex-direction: column; gap: 8px; position: relative; }
+    .steps li:last-child { flex: 0 0 auto; }
+    .steps__dot { width: 22px; height: 22px; border-radius: 50%; background: var(--card); box-shadow: inset 0 0 0 2px var(--line-2); display: grid; place-items: center; z-index: 1; position: relative; }
+    .steps li.is-done .steps__dot { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+    .steps li.is-now .steps__dot { box-shadow: inset 0 0 0 2px var(--hl); }
+    .steps li.is-now .steps__dot::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--hl); }
+    .steps__bar { position: absolute; top: 10px; left: 26px; right: 4px; height: 2px; background: var(--line-2); border-radius: 2px; }
+    .steps__fill { position: absolute; inset: 0; background: var(--accent); transform-origin: 0 center; }
+    .steps small { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+    .steps li.is-done small, .steps li.is-now small { color: var(--ink); }
+
+    .modal-wrap { position: fixed; inset: 0; z-index: 62; display: grid; place-items: center; padding: 20px; pointer-events: none; }
+    .modal {
+      pointer-events: auto; width: min(500px, 100%); background: var(--card); border-radius: var(--r-xl);
+      box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--line); display: flex; flex-direction: column; overflow: hidden;
+    }
+    .modal__head { padding: 22px 22px 6px 24px; display: flex; align-items: flex-start; gap: 12px; }
+    .modal__head h2 { font-size: var(--fs-2xl); font-weight: 700; letter-spacing: -0.015em; }
+    .modal__head p { font-size: var(--fs-sm); color: var(--muted); margin-top: 4px; }
+    .modal__body { padding: 14px 24px 22px; display: grid; gap: 14px; }
+    .modal__foot { padding: 14px 22px 20px; display: flex; justify-content: flex-end; gap: 8px; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field > span { font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); }
+
+    .toasts { position: fixed; bottom: 22px; left: 50%; margin-left: max(-220px, 12px - 50vw); width: min(440px, calc(100vw - 24px)); z-index: 80; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+    .toast {
+      pointer-events: auto; background: #1c1b1f; color: #f4f2ee; border-radius: 13px; padding: 11px 16px;
+      box-shadow: var(--shadow-lg); font-size: var(--fs-md); font-weight: 600; display: flex; align-items: center; gap: 12px;
+    }
+    [data-theme="dark"] .toast { background: #f2f0ec; color: #1c1b1f; }
+    .tabbar { display: none; }
+
+    /* Responsive */
+    @media (width <= 1279px) {
+      .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .collapse { display: none; }
+      .ov-row--b { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .ov-row--b > .ov-wait { grid-column: 1 / -1; }
+    }
+    @media (width <= 1100px) {
+      .topsearch { width: 40px; padding: 0; justify-content: center; }
+      .topsearch > span { display: none; }
+      .clockpill__date { display: none; }
+    }
+    @media (width <= 999px) {
+      .content { padding: 4px 18px 40px; }
+      .top__in { padding: 0 18px; }
+      .ov-row--a, .ov-row--b { grid-template-columns: 1fr; }
+      .ov-row--b > .ov-wait { grid-column: auto; }
+    }
+    @media (width <= 760px) {
+      :root { --gap: 12px; }
+      .side { display: none; }
+      .main, html.is-rail .main { margin-left: 0; }
+      .content { padding: 0 14px 96px; }
+      .top__in { min-height: 58px; padding: 0 14px; gap: 8px; }
+      .top__menu { display: grid; }
+      .top__brand { display: flex; }
+      .top__brand .mark { width: 34px; height: 34px; border-radius: 10px; }
+      .crumbs, .clockpill, .top__theme, .top__new span { display: none; }
+      .top__title { display: block; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xl); font-weight: 600; letter-spacing: -0.01em; }
+      .tools { gap: 6px; }
+      .topsearch { width: 44px; height: 44px; padding: 0; justify-content: center; box-shadow: inset 0 0 0 1px var(--line); }
+      .top .ibtn, .top__new { width: 44px; height: 44px; padding: 0; justify-content: center; }
+      .bars__cols { gap: 3px; }
+      .bars__col:nth-child(even):not(.is-hi) .bars__label { display: none; }
+      .kpis--scroll { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -14px var(--gap); padding: 0 14px 4px; scrollbar-width: none; }
+      .kpis--scroll::-webkit-scrollbar { display: none; }
+      .kpis--scroll .kpi { flex: 0 0 78%; scroll-snap-align: start; min-height: 108px; padding: 14px; }
+      .kpi__value { font-size: 18px; }
+      .kpi__foot .spark { display: none; }
+      .ov-goal__body { flex-direction: column; align-items: stretch; }
+      .ring { align-self: center; }
+      .ov-low__row { grid-template-columns: 30px minmax(0, 1fr) auto; }
+      .ov-low__row .meter { display: none; }
+      .table--stack thead { display: none; }
+      .table--stack, .table--stack tbody { display: block; width: 100%; }
+      .table--stack tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main end" "sub tag"; gap: 4px 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+      .table--stack td { display: none; border: 0; padding: 0 !important; background: transparent !important; }
+      .table--stack td.m-main { display: block; grid-area: main; }
+      .table--stack td.m-end { display: block; grid-area: end; text-align: right; }
+      .table--stack td.m-sub { display: block; grid-area: sub; font-size: var(--fs-sm); color: var(--muted); font-weight: 500; }
+      .table--stack td.m-tag { display: block; grid-area: tag; justify-self: end; }
+      .drawer { inset: auto 0 0; width: 100%; max-height: 92dvh; border-radius: 20px 20px 0 0; }
+      .tabbar {
+        display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; inset: auto 0 0; z-index: 40;
+        background: var(--card); box-shadow: 0 -1px 0 var(--line); padding: 6px 8px;
+      }
+      .tabbar a { height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: var(--fs-2xs); font-weight: 600; color: var(--muted); }
+      .tabbar a[aria-current="page"] { color: var(--ink); }
+      .tabbar a[aria-current="page"] .ico { color: var(--hl); }
+      .toasts { bottom: 80px; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Pular para o conteúdo</a>
+  <div class="app">
+    <!-- Obsidian Sidebar -->
+    <aside class="side" aria-label="Barra lateral">
+      <div class="side__head">
+        <a class="brand" href="#overview">
+          <span class="mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentcolor"><polygon points="12 3 20 7.5 20 16.5 12 21 4 16.5 4 7.5"/><circle cx="12" cy="12" r="2.5"/></svg>
+          </span>
+          <span class="brand__text">
+            <b>Ateliê</b>
+            <small>Mesa de operações</small>
+          </span>
+        </a>
+        <button class="collapse" id="railToggle" aria-label="Recolher barra lateral" title="Alternar barra lateral ([)">
+          <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path d="m14 10-2 2 2 2"/></svg>
+        </button>
+      </div>
+
+      <nav class="snav" aria-label="Navegação principal">
+        <div class="snav__group">
+          <span class="side__group">LOJA</span>
+          <a class="snav__item" href="#overview" aria-current="page">
+            <svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>
+            <span class="snav__label">Visão geral</span>
+          </a>
+          <a class="snav__item" href="#orders">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7L6 7Z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>
+            <span class="snav__label">Pedidos</span>
+            <span class="snav__count">57</span>
+          </a>
+          <a class="snav__item" href="#products">
+            <svg class="ico" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg>
+            <span class="snav__label">Produtos</span>
+          </a>
+          <a class="snav__item" href="#customers">
+            <svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 19a4.5 4.5 0 0 1 5-4.4"/></svg>
+            <span class="snav__label">Clientes</span>
+          </a>
+        </div>
+
+        <div class="snav__group">
+          <span class="side__group">FINANCEIRO</span>
+          <a class="snav__item" href="#payments">
+            <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18"/></svg>
+            <span class="snav__label">Pagamentos</span>
+            <span class="snav__count">1</span>
+          </a>
+          <a class="snav__item" href="#invoices">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M7 3h10v18l-2.5-1.5L12 21l-2.5-1.5L7 21V3Z"/><path d="M10 8h4M10 12h4"/></svg>
+            <span class="snav__label">Faturas</span>
+          </a>
+        </div>
+
+        <div class="snav__group snav__group--end">
+          <a class="snav__item" href="#settings">
+            <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+            <span class="snav__label">Configurações</span>
+          </a>
+        </div>
+      </nav>
+
+      <div class="side__foot">
+        <a class="side__goal" href="#overview">
+          <div class="side__goal-head">
+            <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
+            <em>Meta sazonal</em>
+            <span>R$ 6,85 mil <small>/ 30 mil</small></span>
+          </div>
+          <span class="meter"><i style="transform: scaleX(0.23);"></i></span>
+          <span class="side__goal-days">23% · 46 dias restantes</span>
+        </a>
+
+        <button class="side__me" type="button">
+          <span class="av" style="background: var(--side-pill); color: var(--side-ink);">CB</span>
+          <span class="cell__text">
+            <b>Clara Bastos</b>
+            <small>Líder de operações</small>
+          </span>
+          <svg class="ico ico--sm" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main">
+      <header class="top">
+        <div class="top__in">
+          <button class="ibtn ibtn--flat top__menu" aria-label="Menu">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <a class="top__brand" href="#overview">
+            <span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentcolor"><polygon points="12 3 20 7.5 20 16.5 12 21 4 16.5 4 7.5"/></svg></span>
+          </a>
+          <span class="top__title">Visão geral</span>
+
+          <nav class="crumbs" aria-label="Navegação estrutural">
+            <span>Estúdio Verde</span>
+            <svg class="ico" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+            <b>Visão geral</b>
+          </nav>
+
+          <div class="tools">
+            <button class="topsearch" type="button" onclick="showToast('Atalho da paleta de comandos: ⌘K')">
+              <svg class="ico ico--sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <span>Buscar pedidos, SKUs, clientes…</span>
+              <span class="kbd">⌘K</span>
+            </button>
+            <span class="clockpill">
+              <span class="live" aria-hidden="true"></span>
+              <span>14:24</span>
+              <span class="clockpill__date">· Quarta-feira, 4 de novembro</span>
+            </span>
+            <button class="ibtn top__theme" id="themeBtn" aria-label="Alternar tema" title="Alternar modo claro/escuro">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            </button>
+            <button class="ibtn" aria-label="Notificações" onclick="showToast('3 alertas operacionais não lidos')">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+              <span class="ibtn__badge">3</span>
+            </button>
+            <button class="btn btn--primary top__new" type="button" onclick="openModal()" aria-label="Novo">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              <span>Novo</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main class="content" id="main">
+        <div class="phead">
+          <div class="phead__text">
+            <h1>Boa tarde, Clara</h1>
+            <p>Quarta-feira, 4 de novembro · <b>R$ 1.863</b> vendidos até agora em <b>44</b> pedidos — <b>R$ 800</b> acima da quarta-feira passada. <b>57 pacotes</b> para embalar antes da coleta.</p>
+          </div>
+          <div class="phead__actions">
+            <button class="btn" type="button" onclick="showToast('Relatório CSV exportado')">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M4 18V6M10 18v-8M16 18v-4M22 18v-11"/></svg>
+              <span>Relatório de vendas</span>
+            </button>
+            <button class="btn btn--primary" type="button" onclick="openDrawer('ORD-25124')">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>
+              <span>Bancada de envio</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4-up Stepped Neutral KPIs -->
+        <section class="kpis kpis--scroll" aria-label="Indicadores principais">
+          <div class="kpi kpi--1">
+            <div class="kpi__label">
+              <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>
+              <span>Vendido hoje</span>
+            </div>
+            <div class="kpi__value">R$ 1.863,17</div>
+            <div class="kpi__foot">
+              <span class="delta delta--up">↑ 75%</span>
+              <small>vs última qua até agora</small>
+              <svg class="spark" viewBox="0 0 92 30" aria-hidden="true">
+                <path class="spark__area" d="M0 24 L15 21 L30 23 L45 14 L60 18 L75 9 L92 12 L92 30 L0 30 Z" />
+                <path d="M0 24 L15 21 L30 23 L45 14 L60 18 L75 9 L92 12" />
+              </svg>
+            </div>
+          </div>
+
+          <div class="kpi kpi--2">
+            <div class="kpi__label">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8Z"/><path d="M3 8l9 5 9-5M12 13v9"/></svg>
+              <span>Para embalar</span>
+            </div>
+            <div class="kpi__value">57 <span class="kpi__unit">pacotes</span></div>
+            <div class="kpi__foot">
+              <small>14 na bancada · coleta 16:00</small>
+            </div>
+          </div>
+
+          <div class="kpi kpi--3">
+            <div class="kpi__label">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.8"/></svg>
+              <span>Visitas à loja hoje</span>
+            </div>
+            <div class="kpi__value">1.436</div>
+            <div class="kpi__foot">
+              <span class="delta delta--up">↑ 325%</span>
+              <small>vs última qua até agora</small>
+              <svg class="spark" viewBox="0 0 92 30" aria-hidden="true">
+                <path class="spark__area" d="M0 25 L16 20 L32 22 L48 16 L64 8 L80 14 L92 6 L92 30 L0 30 Z" />
+                <path d="M0 25 L16 20 L32 22 L48 16 L64 8 L80 14 L92 6" />
+              </svg>
+            </div>
+          </div>
+
+          <div class="kpi kpi--4">
+            <div class="kpi__label">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7L6 7Z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>
+              <span>Ticket médio · 30 dias</span>
+            </div>
+            <div class="kpi__value">R$ 35,47</div>
+            <div class="kpi__foot">
+              <span class="delta delta--up">↑ 1,0%</span>
+              <small>vs 30 dias anteriores</small>
+            </div>
+          </div>
+        </section>
+
+        <!-- Row A: Hourly Bar Chart + Live Feed -->
+        <section class="ov-row ov-row--a">
+          <article class="card">
+            <div class="chead">
+              <div class="chead__text">
+                <h2>Hoje, hora a hora</h2>
+                <p>Receita · cinza é a quarta-feira passada</p>
+              </div>
+              <div class="legend">
+                <span><i style="--k: var(--ink);"></i>Hoje</span>
+                <span><i style="--k: var(--card-3);"></i>Última qua</span>
+              </div>
+            </div>
+            <div class="bars" id="hourlyBars" role="img" aria-label="Gráfico de barras de receita por hora"></div>
+          </article>
+
+          <article class="card">
+            <div class="chead">
+              <div class="chead__text">
+                <h2><span class="live" aria-hidden="true"></span>Entrando agora</h2>
+                <p>Os pedidos mais recentes de todos os canais</p>
+              </div>
+              <a class="linkbtn" href="#orders">Todos os pedidos</a>
+            </div>
+            <div class="ov-feed__list">
+              <a class="ov-feed__row" href="#orders" onclick="event.preventDefault(); openDrawer('ORD-25124')">
+                <span class="ptile"><svg class="ico" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="6" ry="2.5"/><path d="M6 6v12c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V6"/></svg></span>
+                <span class="cell__text"><b>Luísa Prado <small>· Curitiba</small></b><small>Caneca Cerâmica Aveia</small></span>
+                <span class="ov-feed__end"><b>R$ 14,95</b><small>Marketplace · há 1 min</small></span>
+              </a>
+              <a class="ov-feed__row" href="#orders" onclick="event.preventDefault(); openDrawer('ORD-25123')">
+                <span class="ptile"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3Z"/></svg></span>
+                <span class="cell__text"><b>Amélia Andrade <small>· Campinas</small></b><small>Avental Utilitário de Linho</small></span>
+                <span class="ov-feed__end"><b>R$ 24,45</b><small>Loja virtual · há 3 min</small></span>
+              </a>
+              <a class="ov-feed__row" href="#orders" onclick="event.preventDefault(); openDrawer('ORD-25122')">
+                <span class="ptile"><svg class="ico" viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="16" rx="2"/></svg></span>
+                <span class="cell__text"><b>Caio Pires <small>· Florianópolis</small></b><small>Par de Velas Cera de Abelha</small></span>
+                <span class="ov-feed__end"><b>R$ 18,00</b><small>Loja virtual · há 7 min</small></span>
+              </a>
+              <a class="ov-feed__row" href="#orders" onclick="event.preventDefault(); openDrawer('ORD-25121')">
+                <span class="ptile"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></svg></span>
+                <span class="cell__text"><b>Rafael Esteves <small>· Belo Horizonte</small></b><small>Trio de Bálsamo para Mãos</small></span>
+                <span class="ov-feed__end"><b>R$ 12,45</b><small>Marketplace · há 13 min</small></span>
+              </a>
+            </div>
+          </article>
+        </section>
+
+        <!-- Row B: Low Stock / Goal Ring / Triage -->
+        <section class="ov-row ov-row--b">
+          <article class="card">
+            <div class="chead">
+              <div class="chead__text">
+                <h2>Estoque baixo</h2>
+                <p>3 produtos abaixo do nível de reposição</p>
+              </div>
+              <a class="linkbtn" href="#products">Todo o estoque</a>
+            </div>
+            <div>
+              <div class="ov-low__row">
+                <span class="ptile ptile--sm"><svg class="ico" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="6" ry="2.5"/><path d="M6 6v12c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V6"/></svg></span>
+                <span class="cell__text"><b>Caneca Cerâmica Aveia</b><small>36 restantes · repor abaixo de 40</small></span>
+                <span class="meter is-warn"><i style="transform: scaleX(0.72);"></i></span>
+                <button class="btn btn--sm" type="button" onclick="openModal('Caneca Cerâmica Aveia')">Repor</button>
+              </div>
+              <div class="ov-low__row">
+                <span class="ptile ptile--sm"><svg class="ico" viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="16" rx="2"/></svg></span>
+                <span class="cell__text"><b>Par de Velas Cera de Abelha</b><small>Sem estoque</small></span>
+                <span class="meter is-bad"><i style="transform: scaleX(0.05);"></i></span>
+                <button class="btn btn--sm" type="button" onclick="openModal('Par de Velas Cera de Abelha')">Repor</button>
+              </div>
+              <div class="ov-low__row">
+                <span class="ptile ptile--sm"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></svg></span>
+                <span class="cell__text"><b>Trio de Bálsamo para Mãos</b><small>17 restantes · repor abaixo de 25</small></span>
+                <span class="meter is-warn"><i style="transform: scaleX(0.68);"></i></span>
+                <button class="btn btn--sm" type="button" onclick="openModal('Trio de Bálsamo para Mãos')">Repor</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="card ov-goal">
+            <div class="chead">
+              <div class="chead__text">
+                <h2>Meta sazonal</h2>
+                <p>1º de novembro até a última data de postagem</p>
+              </div>
+              <span class="pill pill--plain pill--accent">46 dias restantes</span>
+            </div>
+            <div class="ov-goal__body">
+              <div class="ring">
+                <svg width="148" height="148" viewBox="0 0 148 148" aria-hidden="true">
+                  <circle class="ring__track" cx="74" cy="74" r="67" stroke-width="14" />
+                  <circle class="ring__arc" cx="74" cy="74" r="67" stroke-width="14" stroke-dasharray="420.97" stroke-dashoffset="324.15" transform="rotate(-90 74 74)" />
+                </svg>
+                <div class="ring__in">
+                  <span class="ov-goal__pct">23%</span>
+                  <small>R$ 6,85 mil</small>
+                </div>
+              </div>
+              <dl class="dl">
+                <div><dt>Meta</dt><dd>R$ 30.000</dd></div>
+                <div><dt>Até agora · 4 dias</dt><dd>R$ 6.851</dd></div>
+                <div><dt>Necessário por dia</dt><dd>R$ 503</dd></div>
+                <div><dt>Ritmo da semana passada</dt><dd style="color: var(--good);">R$ 1.415</dd></div>
+              </dl>
+            </div>
+          </article>
+
+          <article class="card ov-wait">
+            <div class="chead">
+              <div class="chead__text">
+                <h2>Aguardando ação</h2>
+                <p>3 itens · mais antigos primeiro</p>
+              </div>
+            </div>
+            <div>
+              <div class="ov-wait__row">
+                <span class="ptile ptile--sm tone--accent"><svg class="ico" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></span>
+                <span class="cell__text"><b>Reembolso RF-71 · R$ 25,95</b><small>Pacote avariado — foto anexada</small></span>
+                <button class="ibtn ibtn--sm ibtn--flat" aria-label="Abrir reembolso" onclick="showToast('Reembolso RF-71 aberto')">→</button>
+              </div>
+              <div class="ov-wait__row">
+                <span class="ptile ptile--sm tone--bad"><svg class="ico" viewBox="0 0 24 24"><path d="M7 3h10v18l-2.5-1.5L12 21l-2.5-1.5L7 21V3Z"/></svg></span>
+                <span class="cell__text"><b>Fatura INV-1095 com 5 dias de atraso</b><small>Empório Norte</small></span>
+                <button class="ibtn ibtn--sm ibtn--flat" aria-label="Abrir fatura" onclick="showToast('Fatura INV-1095 aberta')">→</button>
+              </div>
+              <div class="ov-wait__row">
+                <span class="ptile ptile--sm tone--warn"><svg class="ico" viewBox="0 0 24 24"><polygon points="12 2 15 8.5 22 9.3 17 14 18.4 21 12 17.5 5.6 21 7 14 2 9.3 9 8.5 12 2"/></svg></span>
+                <span class="cell__text"><b>Avaliação 3★ precisa de resposta</b><small>Par de Velas Cera de Abelha · “Queima mais curta”</small></span>
+                <button class="ibtn ibtn--sm ibtn--flat" aria-label="Abrir avaliação" onclick="showToast('Conversa da avaliação aberta')">→</button>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <!-- Orders Table Showcase -->
+        <section id="orders">
+          <div class="toolbar">
+            <div class="inwrap">
+              <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input class="input" id="orderSearch" placeholder="Pedido, cliente ou cidade" oninput="filterOrders()" />
+            </div>
+            <div class="chips" role="group" aria-label="Filtro de pedidos">
+              <button class="chip" aria-pressed="true" onclick="setStatusFilter('all', this)">Todos <span class="badge">3</span></button>
+              <button class="chip" aria-pressed="false" onclick="setStatusFilter('pack', this)">Para embalar <span class="badge">2</span></button>
+              <button class="chip" aria-pressed="false" onclick="setStatusFilter('delivered', this)">Entregues <span class="badge">1</span></button>
+            </div>
+          </div>
+
+          <div class="card card--flush">
+            <div class="table-wrap">
+              <table class="table table--stack">
+                <thead>
+                  <tr><th>Pedido</th><th>Cliente</th><th>Itens</th><th>Canal</th><th>Status</th><th class="r">Total</th></tr>
+                </thead>
+                <tbody id="ordersBody">
+                  <tr class="is-click" data-status="pack" onclick="openDrawer('ORD-25124')">
+                    <td class="m-sub"><b>ORD-25124</b> · 14:24</td>
+                    <td class="m-main"><div class="cell"><span class="av">LP</span><div class="cell__text"><b>Luísa Prado</b><small>Curitiba</small></div></div></td>
+                    <td>Caneca Cerâmica Aveia</td>
+                    <td class="muted">Marketplace</td>
+                    <td class="m-tag"><span class="pill pill--accent">Para embalar</span></td>
+                    <td class="r m-end">R$ 14,95</td>
+                  </tr>
+                  <tr class="is-click" data-status="pack" onclick="openDrawer('ORD-25123')">
+                    <td class="m-sub"><b>ORD-25123</b> · 14:21</td>
+                    <td class="m-main"><div class="cell"><span class="av" style="background: var(--h1);">AA</span><div class="cell__text"><b>Amélia Andrade</b><small>Campinas</small></div></div></td>
+                    <td>Avental Utilitário de Linho</td>
+                    <td class="muted">Loja virtual</td>
+                    <td class="m-tag"><span class="pill pill--accent">Para embalar</span></td>
+                    <td class="r m-end">R$ 24,45</td>
+                  </tr>
+                  <tr class="is-click" data-status="delivered" onclick="openDrawer('ORD-25089')">
+                    <td class="m-sub"><b>ORD-25089</b> · 13:08</td>
+                    <td class="m-main"><div class="cell"><span class="av" style="background: var(--h2);">YE</span><div class="cell__text"><b>Yuri Esteves</b><small>São Paulo</small></div></div></td>
+                    <td>Trio de Bálsamo para Mãos</td>
+                    <td class="muted">Loja virtual</td>
+                    <td class="m-tag"><span class="pill pill--good">Entregue</span></td>
+                    <td class="r m-end">R$ 12,45</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Tabbar -->
+  <nav class="tabbar" aria-label="Navegação móvel">
+    <a href="#overview" aria-current="page"><svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>Início</a>
+    <a href="#orders"><svg class="ico" viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7L6 7Z"/></svg>Pedidos</a>
+    <a href="#products"><svg class="ico" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/></svg>Produtos</a>
+    <a href="#payments"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/></svg>Financeiro</a>
+    <a href="#settings"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.5"/><circle cx="6" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></svg>Mais</a>
+  </nav>
+
+  <!-- Slide-Over Order Drawer -->
+  <div class="scrim" id="scrim" hidden onclick="closeOverlays()"></div>
+  <aside class="drawer" id="orderDrawer" role="dialog" aria-modal="true" hidden>
+    <div class="drawer__head">
+      <div style="flex: 1">
+        <h2 id="drawerTitle">ORD-25124</h2>
+        <p>Loja virtual · Hoje, 14:24</p>
+      </div>
+      <button class="ibtn ibtn--sm ibtn--flat" aria-label="Fechar painel" onclick="closeOverlays()">✕</button>
+    </div>
+    <div class="drawer__body">
+      <ol class="steps">
+        <li class="is-done"><span class="steps__dot">✓</span><span class="steps__bar"><i class="steps__fill" style="transform: scaleX(1);"></i></span><small>Pago</small></li>
+        <li class="is-now"><span class="steps__dot"></span><span class="steps__bar"></span><small>Embalando</small></li>
+        <li><span class="steps__dot"></span><span class="steps__bar"></span><small>Enviado</small></li>
+        <li><span class="steps__dot"></span><small>Entregue</small></li>
+      </ol>
+      <dl class="dl">
+        <div><dt>Itens</dt><dd>R$ 17,00</dd></div>
+        <div><dt>Frete</dt><dd>R$ 3,95</dd></div>
+        <div><dt>Total</dt><dd><b>R$ 20,95</b></dd></div>
+      </dl>
+    </div>
+    <div class="drawer__foot">
+      <button class="btn" type="button" onclick="closeOverlays()">Fechar</button>
+      <button class="btn btn--primary" type="button" onclick="closeOverlays(); showToast('Marcado como embalado')">Iniciar embalagem</button>
+    </div>
+  </aside>
+
+  <!-- Restock / New Modal -->
+  <div class="modal-wrap" id="modalWrap" hidden>
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal__head">
+        <div style="flex: 1">
+          <h2 id="modalTitle">Repor item</h2>
+          <p>Atualizar estoque da prateleira imediatamente</p>
+        </div>
+        <button class="ibtn ibtn--sm ibtn--flat" aria-label="Fechar janela" onclick="closeOverlays()">✕</button>
+      </div>
+      <div class="modal__body">
+        <label class="field">
+          <span>Quantidade a adicionar</span>
+          <input class="input" id="qtyInput" type="number" value="25" min="1" />
+        </label>
+      </div>
+      <div class="modal__foot">
+        <button class="btn" type="button" onclick="closeOverlays()">Cancelar</button>
+        <button class="btn btn--primary" type="button" onclick="closeOverlays(); showToast('Estoque atualizado com sucesso')">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script>
+    // Hourly Bar Chart Data
+    const hours = [
+      { h: '6h', cur: 0, prev: 0 }, { h: '7h', cur: 0, prev: 0 },
+      { h: '8h', cur: 40, prev: 365 }, { h: '9h', cur: 53, prev: 79 },
+      { h: '10h', cur: 59, prev: 469 }, { h: '11h', cur: 943, prev: 64 },
+      { h: '12h', cur: 115, prev: 53 }, { h: '13h', cur: 439, prev: 33 },
+      { h: '14h', cur: 186, prev: 0, hi: true }, { h: '15h', cur: 0, prev: 20 },
+      { h: '16h', cur: 0, prev: 60 }, { h: '17h', cur: 0, prev: 0 },
+      { h: '18h', cur: 0, prev: 45 }, { h: '19h', cur: 0, prev: 120 },
+      { h: '20h', cur: 0, prev: 30 }, { h: '21h', cur: 0, prev: 0 }
+    ];
+    const maxVal = 2000;
+    const container = document.getElementById('hourlyBars');
+    container.innerHTML = `
+      <div class="bars__grid" aria-hidden="true">
+        <div><span>R$ 2 mil</span></div><div><span>R$ 1,5 mil</span></div><div><span>R$ 1 mil</span></div><div><span>R$ 500</span></div><div><span>R$ 0</span></div>
+      </div>
+      <div class="bars__cols">
+        ${hours.map(d => `
+          <div class="bars__col ${d.hi ? 'is-hi' : ''}">
+            <div class="charttip"><b>R$ ${d.cur}</b><small>${d.h} · ant. R$ ${d.prev}</small></div>
+            <div class="bars__track">
+              <span class="bars__ghost" style="transform: scale(1, ${(d.prev / maxVal).toFixed(4)})"></span>
+              <span class="bars__bar" style="transform: scale(1, ${(d.cur / maxVal).toFixed(4)})"></span>
+            </div>
+            <span class="bars__label">${d.h}</span>
+          </div>`).join('')}
+      </div>`;
+
+    document.getElementById('railToggle').addEventListener('click', () => {
+      document.documentElement.classList.toggle('is-rail');
+    });
+
+    document.getElementById('themeBtn').addEventListener('click', () => {
+      const root = document.documentElement;
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      showToast(`Modo ${next === 'dark' ? 'escuro' : 'claro'} ativado`);
+    });
+
+    let activeStatus = 'all';
+    function setStatusFilter(status, el) {
+      activeStatus = status;
+      document.querySelectorAll('.chips .chip').forEach(c => c.setAttribute('aria-pressed', 'false'));
+      el.setAttribute('aria-pressed', 'true');
+      filterOrders();
+    }
+    function filterOrders() {
+      const q = document.getElementById('orderSearch').value.toLowerCase();
+      document.querySelectorAll('#ordersBody tr').forEach(row => {
+        const matchStatus = activeStatus === 'all' || row.dataset.status === activeStatus;
+        const matchText = !q || row.textContent.toLowerCase().includes(q);
+        row.hidden = !(matchStatus && matchText);
+      });
+    }
+
+    function openDrawer(id) {
+      document.getElementById('drawerTitle').textContent = id;
+      document.getElementById('scrim').hidden = false;
+      document.getElementById('orderDrawer').hidden = false;
+    }
+    function openModal(itemName) {
+      document.getElementById('modalTitle').textContent = itemName ? `Repor ${itemName}` : 'Criação rápida';
+      document.getElementById('scrim').hidden = false;
+      document.getElementById('modalWrap').hidden = false;
+    }
+    function closeOverlays() {
+      document.getElementById('scrim').hidden = true;
+      document.getElementById('orderDrawer').hidden = true;
+      document.getElementById('modalWrap').hidden = true;
+    }
+    function showToast(msg) {
+      const wrap = document.getElementById('toasts');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.innerHTML = `<svg class="ico ico--sm" style="color: #5fdc9a" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg><span>${msg}</span>`;
+      wrap.appendChild(el);
+      setTimeout(() => el.remove(), 2600);
+    }
+  </script>
+</body>
+</html>
+

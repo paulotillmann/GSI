@@ -1,0 +1,130 @@
+{
+  "meta": {
+    "system": "Favora Webapp Design System",
+    "engine": "Custom HTML/CSS Flexbox-Grid + Inline SVG (Zero external chart libraries)",
+    "status": "verified-from-live-dom-and-css"
+  },
+  "shared": {
+    "gridlineDash": "1px dashed var(--line-2)",
+    "baselineStroke": "1px solid var(--line-2)",
+    "axisLabelFontSize": "11px",
+    "axisLabelFontWeight": 600,
+    "axisLabelColor": "var(--muted)",
+    "legendGap": "6px 14px",
+    "legendSwatchSize": "10px",
+    "legendSwatchRadius": "3px",
+    "tooltip": {
+      "backgroundLight": "rgb(28, 27, 31)",
+      "textLight": "rgb(244, 242, 238)",
+      "backgroundDark": "rgb(242, 240, 236)",
+      "textDark": "rgb(28, 27, 31)",
+      "borderRadius": "9px",
+      "padding": "7px 10px",
+      "titleFontSize": "13.5px",
+      "titleFontWeight": 700,
+      "subtitleFontSize": "11px",
+      "subtitleOpacity": 0.75
+    },
+    "motionEasing": "cubic-bezier(.22, 1, .36, 1)"
+  },
+  "types": {
+    "sparkline": {
+      "renderer": "inline-svg",
+      "viewBoxOverview": "0 0 92 30",
+      "viewBoxReport": "0 0 84 26",
+      "strokeWidth": "1.8px",
+      "strokeLinecap": "round",
+      "strokeLinejoin": "round",
+      "areaOpacity": 0.12,
+      "defaultColor": "var(--muted)",
+      "selectedColor": "var(--hl)"
+    },
+    "verticalBarWithGhost": {
+      "renderer": "html-css-flex-scaleY",
+      "defaultHeight": "316px",
+      "padding": "4px 0 26px 44px",
+      "columnGap": "6px",
+      "trackMaxWidth": "46px",
+      "barRadius": "6px 6px 2px 2px",
+      "currentBarColor": "color-mix(in oklab, var(--data) 62%, var(--card))",
+      "hoverBarColor": "var(--data)",
+      "highlightBarColor": "var(--hl)",
+      "highlightLabelColor": "var(--hl-text)",
+      "ghostBarColor": "var(--card-3)"
+    },
+    "areaTimeSeries": {
+      "renderer": "inline-svg",
+      "viewBoxSample": "0 0 1046 262",
+      "primaryStroke": "var(--data)",
+      "primaryStrokeWidth": "2.2px",
+      "primaryFill": "url(#areaFill)",
+      "comparisonStroke": "var(--muted)",
+      "comparisonStrokeWidth": "1.6px",
+      "comparisonDasharray": "4, 5",
+      "comparisonOpacity": 0.7,
+      "cursorLineStroke": "var(--line-2)",
+      "cursorLineWidth": "1px",
+      "markerFill": "var(--paper)",
+      "markerStroke": "var(--data)",
+      "markerStrokeWidth": "2.5px"
+    },
+    "donutProgressRing": {
+      "renderer": "inline-svg",
+      "size": "148x148",
+      "radius": 67,
+      "strokeWidth": "14px",
+      "trackStroke": "var(--card-3)",
+      "arcStroke": "var(--hl)",
+      "arcLinecap": "round"
+    },
+    "divergingCashflowWithNetLine": {
+      "renderer": "html-css-flex-plus-svg-overlay",
+      "columnGap": "3px",
+      "barWidthRatio": "70%",
+      "barMaxWidth": "22px",
+      "inflowColor": "color-mix(in oklab, var(--data) 72%, var(--card))",
+      "inflowRadius": "4px 4px 1px 1px",
+      "outflowColor": "color-mix(in oklab, var(--data-2) 38%, var(--card))",
+      "outflowRadius": "1px 1px 4px 4px",
+      "highlightInflowColor": "var(--hl)",
+      "netLineStroke": "var(--ink)",
+      "netLineWidth": "2px"
+    },
+    "conversionFunnel": {
+      "renderer": "html-css-grid-plus-linear-gradient",
+      "scaleRule": "square-root length scaling so small bottom steps remain legible",
+      "barHeight": "26px",
+      "barRadius": "8px",
+      "barTrack": "var(--card-3)",
+      "standardBarFill": "repeating-linear-gradient(90deg, color-mix(in oklab, var(--data) 82%, var(--card)) 0 10px, color-mix(in oklab, var(--data) 70%, var(--card)) 10px 11px)",
+      "finalStepFill": "var(--hl)"
+    },
+    "stackedSplitBar": {
+      "renderer": "html-css-flex",
+      "height": "16px",
+      "defaultHeight": "12px",
+      "gap": "3px",
+      "segmentRadius": "5px",
+      "minSegmentWidth": "6px"
+    },
+    "regionalTileMap": {
+      "renderer": "html-css-grid",
+      "grid": "5x5",
+      "gap": "6px",
+      "maxWidth": "420px",
+      "tileAspectRatio": "1 / 1",
+      "tileRadius": "12px",
+      "tileFill": "color-mix(in oklab, var(--data) var(--k), var(--card-2))",
+      "selectedRing": "inset 0 0 0 2.5px var(--ink), 0 8px 18px -10px rgba(0, 0, 0, 0.4)"
+    },
+    "purchaseHeatmap": {
+      "renderer": "html-css-grid",
+      "grid": "7 rows x 8 time-bucket columns",
+      "gap": "4px",
+      "cellHeight": "22px",
+      "cellRadius": "5px",
+      "peakRing": "inset 0 0 0 2px var(--ink)"
+    }
+  }
+}
+

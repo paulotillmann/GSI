@@ -1,0 +1,355 @@
+{
+  "$schema": "https://tr.designtokens.org/format/",
+  "meta": {
+    "system": "Favora Webapp Design System",
+    "source": "https://demo.codeandchill.store/favora/#/overview",
+    "status": "verified-from-live-css",
+    "notes": "All hex, rgba, and hsl values reflect verified :root and [data-theme='dark'] custom properties extracted from index-DNibUuC1.css."
+  },
+  "themes": {
+    "light": {
+      "surface": {
+        "canvas": {
+          "value": "#efefef",
+          "rgb": "rgb(239, 239, 239)",
+          "hsl": "hsl(0, 0%, 93.7%)",
+          "cssVar": "--bg",
+          "usage": "Main application viewport and sticky topbar background"
+        },
+        "card": {
+          "value": "#fcfcfc",
+          "rgb": "rgb(252, 252, 252)",
+          "hsl": "hsl(0, 0%, 98.8%)",
+          "cssVar": "--card",
+          "usage": "Primary elevated card, modal, drawer, popover, and input surface"
+        },
+        "cardSubtle": {
+          "value": "#f4f4f4",
+          "rgb": "rgb(244, 244, 244)",
+          "hsl": "hsl(0, 0%, 95.7%)",
+          "cssVar": "--card-2",
+          "usage": "Recessed well, segmented control track, hover row, empty icon container"
+        },
+        "cardOverlay": {
+          "value": "rgba(0, 0, 0, 0.059)",
+          "hexAlpha": "#0000000f",
+          "cssVar": "--card-3",
+          "usage": "Progress tracks, ghost bars, neutral pills/badges, switch off-state track"
+        },
+        "solidHover": {
+          "value": "#e8e8e8",
+          "rgb": "rgb(232, 232, 232)",
+          "hsl": "hsl(0, 0%, 91%)",
+          "cssVar": "--solid-2",
+          "usage": "Interactive recessed surface hover state (e.g., report metric selector hover)"
+        },
+        "paper": {
+          "value": "#fdfdfd",
+          "rgb": "rgb(253, 253, 253)",
+          "hsl": "hsl(0, 0%, 99.2%)",
+          "cssVar": "--paper",
+          "usage": "Printable document / invoice sheet surface and area-chart marker fill"
+        }
+      },
+      "text": {
+        "primary": {
+          "value": "#111111",
+          "rgb": "rgb(17, 17, 17)",
+          "hsl": "hsl(0, 0%, 6.7%)",
+          "cssVar": "--ink",
+          "usage": "Headings, primary labels, KPI values, active tab text"
+        },
+        "secondary": {
+          "value": "#333333",
+          "rgb": "rgb(51, 51, 51)",
+          "hsl": "hsl(0, 0%, 20%)",
+          "cssVar": "--ink-2",
+          "usage": "Body copy emphasis, form labels, neutral pills"
+        },
+        "muted": {
+          "value": "#5f5f5f",
+          "rgb": "rgb(95, 95, 95)",
+          "hsl": "hsl(0, 0%, 37.3%)",
+          "cssVar": "--muted",
+          "usage": "Subtitles, table headers, breadcrumbs, axis labels, helper text"
+        },
+        "paperInk": {
+          "value": "#111111",
+          "rgb": "rgb(17, 17, 17)",
+          "hsl": "hsl(0, 0%, 6.7%)",
+          "cssVar": "--paper-ink",
+          "usage": "Text rendered inside paper invoice sheets"
+        },
+        "monoInk": {
+          "value": "#111111",
+          "rgb": "rgb(17, 17, 17)",
+          "hsl": "hsl(0, 0%, 6.7%)",
+          "cssVar": "--mono-ink",
+          "usage": "Monochrome avatar initials text"
+        }
+      },
+      "border": {
+        "hairline": {
+          "value": "rgba(0, 0, 0, 0.078)",
+          "hexAlpha": "#00000014",
+          "cssVar": "--line",
+          "usage": "Card inset borders, table row dividers, tab bottom rules"
+        },
+        "strong": {
+          "value": "rgba(0, 0, 0, 0.149)",
+          "hexAlpha": "#00000026",
+          "cssVar": "--line-2",
+          "usage": "Input borders, secondary buttons, dashed chart gridlines, popover rings"
+        }
+      },
+      "sidebar": {
+        "background": {
+          "value": "#0d0d0d",
+          "rgb": "rgb(13, 13, 13)",
+          "hsl": "hsl(0, 0%, 5.1%)",
+          "cssVar": "--side-bg"
+        },
+        "textPrimary": {
+          "value": "#f5f5f5",
+          "rgb": "rgb(245, 245, 245)",
+          "hsl": "hsl(0, 0%, 96.1%)",
+          "cssVar": "--side-ink"
+        },
+        "textMuted": {
+          "value": "#a3a3a3",
+          "rgb": "rgb(163, 163, 163)",
+          "hsl": "hsl(0, 0%, 63.9%)",
+          "cssVar": "--side-muted"
+        },
+        "border": {
+          "value": "rgba(255, 255, 255, 0.11)",
+          "hexAlpha": "#ffffff1c",
+          "cssVar": "--side-line"
+        },
+        "hover": {
+          "value": "rgba(255, 255, 255, 0.059)",
+          "hexAlpha": "#ffffff0f",
+          "cssVar": "--side-hover"
+        },
+        "activePill": {
+          "value": "#262626",
+          "rgb": "rgb(38, 38, 38)",
+          "hsl": "hsl(0, 0%, 14.9%)",
+          "cssVar": "--side-pill"
+        },
+        "cardSurface": {
+          "value": "rgba(255, 255, 255, 0.051)",
+          "hexAlpha": "#ffffff0d",
+          "cssVar": "--side-card"
+        }
+      },
+      "brand": {
+        "accent": {
+          "value": "#111111",
+          "rgb": "rgb(17, 17, 17)",
+          "hsl": "hsl(0, 0%, 6.7%)",
+          "cssVar": "--accent",
+          "usage": "Primary CTA buttons, active filter chips, checked switches/checkboxes"
+        },
+        "accentHover": {
+          "value": "#000000",
+          "rgb": "rgb(0, 0, 0)",
+          "hsl": "hsl(0, 0%, 0%)",
+          "cssVar": "--accent-hi"
+        },
+        "accentInk": {
+          "value": "#ffffff",
+          "rgb": "rgb(255, 255, 255)",
+          "hsl": "hsl(0, 0%, 100%)",
+          "cssVar": "--accent-ink"
+        },
+        "accentSoft": {
+          "value": "rgba(0, 0, 0, 0.071)",
+          "hexAlpha": "#00000012",
+          "cssVar": "--accent-soft"
+        },
+        "highlight": {
+          "value": "#f0541a",
+          "rgb": "rgb(240, 84, 26)",
+          "hsl": "hsl(16.3, 87.7%, 52.2%)",
+          "cssVar": "--hl",
+          "usage": "Signature vermilion accent: active rail indicator, tab underline, current bar/arc, focus ring, notification count"
+        },
+        "highlightInk": {
+          "value": "#ffffff",
+          "rgb": "rgb(255, 255, 255)",
+          "hsl": "hsl(0, 0%, 100%)",
+          "cssVar": "--hl-ink"
+        },
+        "highlightSoft": {
+          "value": "rgba(240, 84, 26, 0.122)",
+          "hexAlpha": "#f0541a1f",
+          "cssVar": "--hl-soft"
+        },
+        "highlightText": {
+          "value": "#b33a0b",
+          "rgb": "rgb(179, 58, 11)",
+          "hsl": "hsl(16.8, 88.4%, 37.3%)",
+          "cssVar": "--hl-text",
+          "usage": "Accessible dark-orange text for active bar labels and accent pills on light surfaces"
+        }
+      },
+      "semantic": {
+        "good": {
+          "value": "#17744b",
+          "rgb": "rgb(23, 116, 75)",
+          "hsl": "hsl(153.5, 66.9%, 27.3%)",
+          "cssVar": "--good"
+        },
+        "goodSoft": {
+          "value": "rgba(30, 140, 90, 0.129)",
+          "hexAlpha": "#1e8c5a21",
+          "cssVar": "--good-soft"
+        },
+        "goodOnTileText": {
+          "value": "#0d5a31",
+          "rgb": "rgb(13, 90, 49)",
+          "hsl": "hsl(147.8, 74.8%, 20.2%)",
+          "surface": "rgba(255, 255, 255, 0.62)",
+          "usage": "Positive delta pill inside tinted KPI tiles"
+        },
+        "bad": {
+          "value": "#b42318",
+          "rgb": "rgb(180, 35, 24)",
+          "hsl": "hsl(4.6, 76.5%, 40%)",
+          "cssVar": "--bad"
+        },
+        "badSoft": {
+          "value": "rgba(205, 45, 30, 0.11)",
+          "hexAlpha": "#cd2d1e1c",
+          "cssVar": "--bad-soft"
+        },
+        "badOnTileText": {
+          "value": "#8e1a26",
+          "rgb": "rgb(142, 26, 38)",
+          "hsl": "hsl(353.8, 69%, 32.9%)",
+          "surface": "rgba(255, 255, 255, 0.62)",
+          "usage": "Negative delta pill inside tinted KPI tiles"
+        },
+        "warn": {
+          "value": "#855400",
+          "rgb": "rgb(133, 84, 0)",
+          "hsl": "hsl(37.9, 100%, 26.1%)",
+          "cssVar": "--warn"
+        },
+        "warnSoft": {
+          "value": "rgba(226, 160, 18, 0.169)",
+          "hexAlpha": "#e2a0122b",
+          "cssVar": "--warn-soft"
+        },
+        "info": {
+          "value": "#1f5bbd",
+          "rgb": "rgb(31, 91, 189)",
+          "hsl": "hsl(217.2, 71.8%, 43.1%)",
+          "cssVar": "--info"
+        },
+        "infoSoft": {
+          "value": "rgba(43, 108, 214, 0.122)",
+          "hexAlpha": "#2b6cd61f",
+          "cssVar": "--info-soft"
+        }
+      },
+      "kpiTiles": {
+        "tile1": { "value": "#e6e6e6", "cssVar": "--tile-1" },
+        "tile2": { "value": "#ebebeb", "cssVar": "--tile-2" },
+        "tile3": { "value": "#e3e3e3", "cssVar": "--tile-3" },
+        "tile4": { "value": "#e9e9e9", "cssVar": "--tile-4" },
+        "tile5": { "value": "#e5e5e5", "cssVar": "--tile-5" },
+        "ink": { "value": "#111111", "cssVar": "--tile-ink" },
+        "muted": { "value": "rgba(0, 0, 0, 0.639)", "hexAlpha": "#000000a3", "cssVar": "--tile-muted" }
+      },
+      "dataViz": {
+        "primary": { "value": "#1c1c1c", "cssVar": "--data" },
+        "secondary": { "value": "#9a9a9a", "cssVar": "--data-2" },
+        "tertiary": { "value": "#5f5f5f", "cssVar": "--data-3" },
+        "series": ["#111111", "#3f3f3f", "#6b6b6b", "#8f8f8f", "#b0b0b0", "#555555"],
+        "avatarTones": ["#e2e2e2", "#d6d6d6", "#ebebeb", "#dcdcdc", "#cfcfcf", "#e7e7e7"],
+        "tooltipSurface": { "value": "#1c1b1f", "rgb": "rgb(28, 27, 31)" },
+        "tooltipText": { "value": "#f4f2ee", "rgb": "rgb(244, 242, 238)" }
+      }
+    },
+    "dark": {
+      "surface": {
+        "canvas": { "value": "#0b0b0b", "rgb": "rgb(11, 11, 11)", "cssVar": "--bg" },
+        "card": { "value": "#161616", "rgb": "rgb(22, 22, 22)", "cssVar": "--card" },
+        "cardSubtle": { "value": "#1d1d1d", "rgb": "rgb(29, 29, 29)", "cssVar": "--card-2" },
+        "cardOverlay": { "value": "rgba(255, 255, 255, 0.071)", "hexAlpha": "#ffffff12", "cssVar": "--card-3" },
+        "solidHover": { "value": "#262626", "rgb": "rgb(38, 38, 38)", "cssVar": "--solid-2" },
+        "paper": { "value": "#fdfdfd", "rgb": "rgb(253, 253, 253)", "cssVar": "--paper", "notes": "Inherited from :root for printable invoice sheets" }
+      },
+      "text": {
+        "primary": { "value": "#f2f2f2", "rgb": "rgb(242, 242, 242)", "cssVar": "--ink" },
+        "secondary": { "value": "#d4d4d4", "rgb": "rgb(212, 212, 212)", "cssVar": "--ink-2" },
+        "muted": { "value": "#a3a3a3", "rgb": "rgb(163, 163, 163)", "cssVar": "--muted" },
+        "monoInk": { "value": "#f2f2f2", "cssVar": "--mono-ink" }
+      },
+      "border": {
+        "hairline": { "value": "rgba(255, 255, 255, 0.078)", "hexAlpha": "#ffffff14", "cssVar": "--line" },
+        "strong": { "value": "rgba(255, 255, 255, 0.149)", "hexAlpha": "#ffffff26", "cssVar": "--line-2" }
+      },
+      "sidebar": {
+        "background": { "value": "#000000", "cssVar": "--side-bg" },
+        "textPrimary": { "value": "#f2f2f2", "cssVar": "--side-ink" },
+        "textMuted": { "value": "#9c9c9c", "cssVar": "--side-muted" },
+        "border": { "value": "rgba(255, 255, 255, 0.102)", "hexAlpha": "#ffffff1a", "cssVar": "--side-line" },
+        "hover": { "value": "rgba(255, 255, 255, 0.059)", "hexAlpha": "#ffffff0f", "cssVar": "--side-hover" },
+        "activePill": { "value": "#1f1f1f", "cssVar": "--side-pill" },
+        "cardSurface": { "value": "rgba(255, 255, 255, 0.039)", "hexAlpha": "#ffffff0a", "cssVar": "--side-card" }
+      },
+      "brand": {
+        "accent": { "value": "#f2f2f2", "cssVar": "--accent" },
+        "accentHover": { "value": "#ffffff", "cssVar": "--accent-hi" },
+        "accentInk": { "value": "#0b0b0b", "cssVar": "--accent-ink" },
+        "accentSoft": { "value": "rgba(255, 255, 255, 0.09)", "hexAlpha": "#ffffff17", "cssVar": "--accent-soft" },
+        "highlight": { "value": "#ff6a33", "rgb": "rgb(255, 106, 51)", "cssVar": "--hl" },
+        "highlightInk": { "value": "#120500", "cssVar": "--hl-ink" },
+        "highlightSoft": { "value": "rgba(255, 106, 51, 0.149)", "hexAlpha": "#ff6a3326", "cssVar": "--hl-soft" },
+        "highlightText": { "value": "#ff8b5f", "cssVar": "--hl-text" }
+      },
+      "semantic": {
+        "good": { "value": "#57d394", "cssVar": "--good" },
+        "goodSoft": { "value": "rgba(70, 200, 130, 0.141)", "hexAlpha": "#46c88224", "cssVar": "--good-soft" },
+        "goodOnTileText": { "value": "#8fe3b6", "surface": "rgba(0, 0, 0, 0.25)" },
+        "bad": { "value": "#ff7b6e", "cssVar": "--bad" },
+        "badSoft": { "value": "rgba(255, 110, 95, 0.141)", "hexAlpha": "#ff6e5f24", "cssVar": "--bad-soft" },
+        "badOnTileText": { "value": "#ffadb6", "surface": "rgba(0, 0, 0, 0.25)" },
+        "warn": { "value": "#f3b950", "cssVar": "--warn" },
+        "warnSoft": { "value": "rgba(243, 185, 80, 0.141)", "hexAlpha": "#f3b95024", "cssVar": "--warn-soft" },
+        "info": { "value": "#7fb0ff", "cssVar": "--info" },
+        "infoSoft": { "value": "rgba(110, 165, 255, 0.149)", "hexAlpha": "#6ea5ff26", "cssVar": "--info-soft" }
+      },
+      "kpiTiles": {
+        "tile1": { "value": "#1f1f1f", "cssVar": "--tile-1" },
+        "tile2": { "value": "#1c1c1c", "cssVar": "--tile-2" },
+        "tile3": { "value": "#222222", "cssVar": "--tile-3" },
+        "tile4": { "value": "#1e1e1e", "cssVar": "--tile-4" },
+        "tile5": { "value": "#202020", "cssVar": "--tile-5" },
+        "ink": { "value": "#f2f2f2", "cssVar": "--tile-ink" },
+        "muted": { "value": "rgba(242, 242, 242, 0.678)", "hexAlpha": "#f2f2f2ad", "cssVar": "--tile-muted" }
+      },
+      "dataViz": {
+        "primary": { "value": "#ececec", "cssVar": "--data" },
+        "secondary": { "value": "#6e6e6e", "cssVar": "--data-2" },
+        "tertiary": { "value": "#a3a3a3", "cssVar": "--data-3" },
+        "series": ["#f2f2f2", "#bdbdbd", "#8f8f8f", "#666666", "#474747", "#a6a6a6"],
+        "avatarTones": ["#2e2e2e", "#3a3a3a", "#333333", "#404040", "#2a2a2a", "#373737"],
+        "tooltipSurface": { "value": "#f2f0ec", "rgb": "rgb(242, 240, 236)" },
+        "tooltipText": { "value": "#1c1b1f", "rgb": "rgb(28, 27, 31)" }
+      }
+    }
+  },
+  "overlays": {
+    "scrimLight": "rgba(20, 18, 14, 0.36)",
+    "scrimDark": "rgba(0, 0, 0, 0.60)",
+    "toastLightSurface": "#1c1b1f",
+    "toastLightText": "#f4f2ee",
+    "toastDarkSurface": "#f2f0ec",
+    "toastDarkText": "#1c1b1f"
+  }
+}
+

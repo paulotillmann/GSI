@@ -1,0 +1,66 @@
+{
+  "meta": {
+    "system": "Favora Webapp Design System",
+    "status": "verified-from-live-css"
+  },
+  "button": {
+    "sizes": {
+      "sm": { "height": "32px", "padding": "0 12px", "fontSize": "12.5px", "borderRadius": "9px", "iconSize": "16px" },
+      "md": { "height": "40px", "padding": "0 16px", "fontSize": "13.5px", "borderRadius": "11px", "iconSize": "18px", "gap": "8px" },
+      "lg": { "height": "50px", "padding": "0 22px", "fontSize": "15px", "borderRadius": "13px" }
+    },
+    "iconButton": {
+      "md": { "width": "40px", "height": "40px", "borderRadius": "11px" },
+      "sm": { "width": "32px", "height": "32px", "borderRadius": "9px", "iconSize": "17px" },
+      "touch": { "width": "44px", "height": "44px" }
+    },
+    "variants": {
+      "default": { "bg": "var(--card)", "color": "var(--ink)", "shadow": "inset 0 0 0 1px var(--line-2)", "hoverBg": "var(--card-2)" },
+      "primary": { "bg": "var(--accent)", "color": "var(--accent-ink)", "shadow": "0 8px 18px -10px var(--accent)", "hoverBg": "var(--accent-hi)" },
+      "dark": { "bg": "var(--ink)", "color": "var(--bg)", "hoverBg": "var(--ink-2)" },
+      "ghost": { "bg": "transparent", "color": "var(--ink)", "hoverBg": "var(--card-2)" },
+      "danger": { "bg": "var(--card)", "color": "var(--bad)", "shadow": "inset 0 0 0 1px var(--line-2)" }
+    },
+    "disabledOpacity": 0.45
+  },
+  "formControls": {
+    "inputSelect": {
+      "height": "42px",
+      "smHeight": "36px",
+      "padding": "0 13px",
+      "iconInputPaddingLeft": "38px",
+      "fontSize": "14px",
+      "fontWeight": 500,
+      "borderRadius": "11px",
+      "bgLight": "var(--card)",
+      "bgDark": "var(--card-2)",
+      "borderShadow": "inset 0 0 0 1px var(--line-2)"
+    },
+    "textarea": { "minHeight": "96px", "padding": "11px 13px", "lineHeight": 1.5 },
+    "switch": { "width": "42px", "height": "24px", "thumbSize": "18px", "thumbOffset": "3px", "borderRadius": "99px" },
+    "checkbox": { "width": "20px", "height": "20px", "borderRadius": "6px", "iconSize": "14px" },
+    "stepper": { "padding": "3px", "gap": "2px", "borderRadius": "10px", "buttonSize": "28px", "buttonRadius": "8px" }
+  },
+  "navigation": {
+    "sidebarItem": { "height": "38px", "railHeight": "44px", "padding": "0 12px", "gap": "12px", "borderRadius": "11px", "activeAccentBarWidth": "3px" },
+    "sidebarSubItem": { "height": "30px", "padding": "0 10px", "borderRadius": "9px", "fontSize": "12.5px" },
+    "tabs": { "itemHeight": "42px", "padding": "0 12px", "gap": "4px", "indicatorHeight": "2px", "indicatorColor": "var(--hl)" },
+    "segmented": { "padding": "3px", "borderRadius": "10px", "buttonHeight": "28px", "buttonPadding": "0 11px", "buttonRadius": "8px" },
+    "chip": { "height": "32px", "padding": "0 12px", "gap": "6px", "borderRadius": "9px", "fontSize": "12.5px" }
+  },
+  "overlays": {
+    "drawer": { "width": "min(480px, calc(100vw - 20px))", "inset": "10px 10px 10px auto", "borderRadius": "22px" },
+    "modal": { "width": "min(500px, 100%)", "wideWidth": "min(760px, 100%)", "borderRadius": "22px", "maxHeight": "calc(100dvh - 40px)" },
+    "popover": { "minWidth": "220px", "padding": "6px", "borderRadius": "14px" },
+    "commandPalette": { "width": "min(620px, calc(100vw - 24px))", "top": "12vh", "inputHeight": "60px", "borderRadius": "18px" },
+    "toast": { "bottom": "22px", "width": "min(440px, calc(100vw - 24px))", "padding": "11px 11px 11px 16px", "borderRadius": "13px" }
+  },
+  "dataDisplay": {
+    "kpiCard": { "minHeight": "124px", "padding": "16px 18px 14px", "borderRadius": "18px" },
+    "statusPill": { "height": "24px", "padding": "0 9px", "gap": "6px", "borderRadius": "7px", "dotSize": "6px" },
+    "badgeCounter": { "minWidth": "20px", "height": "20px", "padding": "0 6px", "borderRadius": "99px" },
+    "avatar": { "sm": "26px", "md": "34px", "lg": "48px", "xl": "72px" },
+    "iconTile": { "sm": "30px", "md": "38px", "lg": "56px" }
+  }
+}
+

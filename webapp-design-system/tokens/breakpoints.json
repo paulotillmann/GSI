@@ -1,0 +1,25 @@
+{
+  "meta": {
+    "system": "Favora Webapp Design System",
+    "status": "verified-from-live-stylesheets",
+    "strategy": "Desktop-first media queries (max-width / width <=)"
+  },
+  "width": {
+    "desktopWide": { "query": "width > 1279px", "columnsKpi": 4, "columnsGrid3": 3, "sidebar": "252px expanded (or 84px manual rail)" },
+    "laptop": { "query": "(width <= 1279px)", "columnsKpi": 2, "columnsGrid3": 2, "notes": "Hides .wide-only and sidebar collapse toggle; .ov-row--b becomes 2-col with .ov-wait spanning full width" },
+    "tablet": { "query": "(width <= 999px)", "columnsGrid2And3": 1, "contentPadding": "4px 18px 40px", "notes": "All multi-column card rows and form grids stack to 1 column; packing bench switches to column tabs" },
+    "tableHideColumns": { "query": "(width <= 860px)", "notes": "Hides .table .hide-sm secondary columns" },
+    "mobile": { "query": "(width <= 760px)", "gap": "12px", "notes": "Hides sidebar, reveals hamburger + mobile title + fixed 5-tab bottom .tabbar; KPIs become horizontal snap-scroll; .table--stack transforms into 2x2 grid cards; modals/drawers become bottom sheets; inputs force 16px font-size" },
+    "compactPhone": { "query": "(width <= 380px)", "notes": "Tightens topbar padding to 0 10px and hides .top__brand mark" },
+    "clockDateCollapse": { "query": "(width <= 1100px)", "notes": "Collapses .topsearch to 40x40 icon button and hides .clockpill__date" }
+  },
+  "heightAndInput": {
+    "shortDesktop": { "query": "(height <= 820px) and (width >= 761px)", "notes": "Compacts .snav__item height to 36px" },
+    "veryShortDesktopGoal": { "query": "(height <= 720px) and (width >= 761px)", "notes": "Hides .side__goal progress widget to preserve nav scroll" },
+    "compactHeightDesktop": { "query": "(height <= 640px) and (width >= 761px)", "notes": "Further compacts .snav__item to 34px and unsticks topbar" },
+    "landscapePhone": { "query": "(height <= 500px) and (width <= 1000px)", "notes": "Activates mobile shell with compact 44px tabbar" },
+    "touchCoarse": { "query": "(pointer: coarse)", "notes": "Expands all interactive hit targets to >=44px and sets inputs to 16px" },
+    "reducedMotion": { "query": "(prefers-reduced-motion: reduce)", "notes": "Reduces all transition and animation durations to 0.001ms" }
+  }
+}
+

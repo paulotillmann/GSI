@@ -1,0 +1,51 @@
+{
+  "meta": {
+    "system": "Favora Webapp Design System",
+    "status": "verified-from-live-css"
+  },
+  "layout": {
+    "maxContentWidth": { "value": "1520px", "cssVar": "--max" },
+    "sidebarExpandedWidth": { "value": "252px", "cssVar": "--side-w" },
+    "sidebarRailWidth": { "value": "84px", "cssVar": "--side-rail" },
+    "topbarMinHeightDesktop": "68px",
+    "topbarMinHeightMobile": "58px",
+    "mobileTabbarHeight": "52px",
+    "gridGapDesktop": { "value": "16px", "cssVar": "--gap" },
+    "gridGapMobile": { "value": "12px", "cssVar": "--gap", "breakpoint": "<=760px" }
+  },
+  "padding": {
+    "contentDesktop": "6px 28px 48px",
+    "contentTablet": "4px 18px 40px",
+    "contentMobile": "0 14px calc(96px + env(safe-area-inset-bottom))",
+    "topbarInnerDesktop": "0 28px",
+    "topbarInnerTablet": "0 18px",
+    "topbarInnerMobile": "0 14px",
+    "sidebarExpanded": "16px 14px 14px",
+    "sidebarRail": "16px 12px 14px",
+    "cardDesktop": "18px 20px 20px",
+    "cardMobile": "16px",
+    "kpiTileDesktop": "16px 18px 14px",
+    "kpiTileMobile": "14px 14px 12px",
+    "drawerHeader": "20px 20px 14px 24px",
+    "drawerBody": "20px 24px 28px",
+    "drawerFooter": "14px 20px",
+    "modalHeader": "22px 22px 6px 24px",
+    "modalBody": "14px 24px 22px",
+    "modalFooter": "14px 22px 20px",
+    "tableCell": "11px 14px",
+    "tableHeader": "10px 14px"
+  },
+  "scale": {
+    "2xs": "2px",
+    "xs": "4px",
+    "sm": "6px",
+    "md": "8px",
+    "lg": "12px",
+    "xl": "16px",
+    "2xl": "20px",
+    "3xl": "24px",
+    "4xl": "28px",
+    "5xl": "48px"
+  }
+}
+
