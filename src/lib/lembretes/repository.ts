@@ -629,28 +629,30 @@ export async function loadLembretesDashboardData(
   ctx: ServerSessionContext,
   filter: ListRemindersFilter = {},
 ): Promise<LembretesDashboardData> {
-  const preferences = await getOrCreatePreferences(supabase, ctx);
+  const [preferences, outboxItems, evoRes] = await Promise.all([
+    getOrCreatePreferences(supabase, ctx),
+    listMyOutboxItems(supabase, ctx),
+    ctx.role === "administrador"
+      ? supabase
+          .from("evolution_settings")
+          .select("is_active")
+          .eq("organization_id", ctx.organizationId)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+
   await syncAutomaticRemindersForUser(
     supabase,
     ctx,
     preferences.quoteRemindersEnabled,
   );
 
-  const [{ reminders, counts }, summaryPreview, outboxItems, evoRes] =
-    await Promise.all([
-      listMyReminders(supabase, ctx, filter),
-      buildDailySummaryForUser(supabase, ctx, {
-        scheduledTime: preferences.dailySummaryTime,
-      }),
-      listMyOutboxItems(supabase, ctx),
-      ctx.role === "administrador"
-        ? supabase
-            .from("evolution_settings")
-            .select("is_active")
-            .eq("organization_id", ctx.organizationId)
-            .maybeSingle()
-        : Promise.resolve({ data: null }),
-    ]);
+  const [{ reminders, counts }, summaryPreview] = await Promise.all([
+    listMyReminders(supabase, ctx, filter),
+    buildDailySummaryForUser(supabase, ctx, {
+      scheduledTime: preferences.dailySummaryTime,
+    }),
+  ]);
 
   return {
     reminders,

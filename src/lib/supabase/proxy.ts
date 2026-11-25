@@ -56,14 +56,15 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // Não inserir lógica entre createServerClient e auth.getUser()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Não inserir lógica entre createServerClient e auth.getClaims().
+  // getClaims() valida o JWT localmente via JWKS em cache (e faz refresh automático quando expirado),
+  // evitando uma viagem HTTPS remota ao Supabase Auth em toda troca de tela.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const isAuthenticated = Boolean(claimsData?.claims?.sub);
 
   const pathname = request.nextUrl.pathname;
 
-  if (!user && !isPublicPath(pathname)) {
+  if (!isAuthenticated && !isPublicPath(pathname)) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json(
         {

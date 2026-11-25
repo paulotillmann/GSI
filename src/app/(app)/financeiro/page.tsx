@@ -46,28 +46,34 @@ export default async function FinanceiroPage({
       : "fluxo";
 
   const supabase = await createSupabaseServerClient();
+
   const [
-    initialCashflowData,
     initialBadges,
+    initialCashflowData,
     initialPayablesData,
     initialReceivablesData,
+    initialAlertsData,
   ] = await Promise.all([
-    getFinanceiroDashboardData(supabase, ctx.organizationId, {
-      status: "realizado",
-    }),
     getPayableReceivableBadgeCounts(supabase, ctx.organizationId),
-    getAccountsTabData(supabase, ctx.organizationId, "payable", {
-      status: "pending",
-    }),
-    getAccountsTabData(supabase, ctx.organizationId, "receivable", {
-      status: "pending",
-    }),
+    initialTab === "fluxo"
+      ? getFinanceiroDashboardData(supabase, ctx.organizationId, {
+          status: "realizado",
+        })
+      : Promise.resolve(null),
+    initialTab === "pagar"
+      ? getAccountsTabData(supabase, ctx.organizationId, "payable", {
+          status: "pending",
+        })
+      : Promise.resolve(null),
+    initialTab === "receber"
+      ? getAccountsTabData(supabase, ctx.organizationId, "receivable", {
+          status: "pending",
+        })
+      : Promise.resolve(null),
+    initialTab === "alertas"
+      ? getFinancialDailyAlertsTabData(supabase, ctx)
+      : Promise.resolve(null),
   ]);
-
-  const initialAlertsData = await getFinancialDailyAlertsTabData(supabase, ctx, {
-    payablesAccounts: initialPayablesData.accounts,
-    receivablesAccounts: initialReceivablesData.accounts,
-  });
 
   return (
     <FinanceiroWorkspaceClient

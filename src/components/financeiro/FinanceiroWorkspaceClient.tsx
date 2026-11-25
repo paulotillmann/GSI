@@ -15,10 +15,10 @@ import { FinancialAlertsTabClient } from "@/components/financeiro/FinancialAlert
 
 interface FinanceiroWorkspaceClientProps {
   initialTab: FinanceiroTabKey;
-  initialCashflowData: FinanceiroDashboardData;
-  initialPayablesData: AccountsTabData;
-  initialReceivablesData: AccountsTabData;
-  initialAlertsData: FinancialAlertsTabData;
+  initialCashflowData: FinanceiroDashboardData | null;
+  initialPayablesData: AccountsTabData | null;
+  initialReceivablesData: AccountsTabData | null;
+  initialAlertsData: FinancialAlertsTabData | null;
   initialBadges: FinanceiroBadgeCounts;
   canCreate: boolean;
   canEdit: boolean;
@@ -29,6 +29,35 @@ interface ToastItem {
   id: number;
   message: string;
   warn?: boolean;
+}
+
+function TabLoadingSkeleton() {
+  return (
+    <div style={{ paddingTop: 14 }} aria-busy="true" aria-live="polite">
+      <section className="kpis" aria-label="Carregando aba financeira">
+        {[1, 2, 3, 4].map((item) => (
+          <div key={item} className={`kpi kpi--${item}`}>
+            <div className="skeleton" style={{ width: "55%", height: 14 }} />
+            <div
+              className="skeleton"
+              style={{ width: "70%", height: 26, marginTop: 12 }}
+            />
+            <div
+              className="skeleton"
+              style={{ width: "80%", height: 12, marginTop: "auto" }}
+            />
+          </div>
+        ))}
+      </section>
+      <section className="card" style={{ marginTop: 14 }}>
+        <div
+          className="skeleton"
+          style={{ width: 220, height: 20, marginBottom: 14 }}
+        />
+        <div className="skeleton" style={{ width: "100%", height: 210 }} />
+      </section>
+    </div>
+  );
 }
 
 export function FinanceiroWorkspaceClient({
@@ -45,19 +74,21 @@ export function FinanceiroWorkspaceClient({
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<FinanceiroTabKey>(initialTab);
   const [badges, setBadges] = useState<FinanceiroBadgeCounts>(initialBadges);
-  const [cashflowData, setCashflowData] = useState<FinanceiroDashboardData>(
-    initialCashflowData,
+  const [cashflowData, setCashflowData] =
+    useState<FinanceiroDashboardData | null>(initialCashflowData);
+  const [payablesData, setPayablesData] = useState<AccountsTabData | null>(
+    initialPayablesData,
   );
-  const [payablesData, setPayablesData] =
-    useState<AccountsTabData>(initialPayablesData);
   const [receivablesData, setReceivablesData] =
-    useState<AccountsTabData>(initialReceivablesData);
+    useState<AccountsTabData | null>(initialReceivablesData);
   const [cashflowVersion, setCashflowVersion] = useState(0);
   const [cashflowDirty, setCashflowDirty] = useState(false);
   const [alertsData, setAlertsData] =
-    useState<FinancialAlertsTabData>(initialAlertsData);
+    useState<FinancialAlertsTabData | null>(initialAlertsData);
   const [alertsVersion, setAlertsVersion] = useState(0);
   const [alertsDirty, setAlertsDirty] = useState(false);
+  const [loadingTab, setLoadingTab] = useState<FinanceiroTabKey | null>(null);
+  const [tabError, setTabError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const [prevProps, setPrevProps] = useState({
@@ -82,10 +113,10 @@ export function FinanceiroWorkspaceClient({
       initialAlertsData,
       initialBadges,
     });
-    setCashflowData(initialCashflowData);
-    setPayablesData(initialPayablesData);
-    setReceivablesData(initialReceivablesData);
-    setAlertsData(initialAlertsData);
+    if (initialCashflowData) setCashflowData(initialCashflowData);
+    if (initialPayablesData) setPayablesData(initialPayablesData);
+    if (initialReceivablesData) setReceivablesData(initialReceivablesData);
+    if (initialAlertsData) setAlertsData(initialAlertsData);
     setBadges(initialBadges);
   }
 
@@ -97,41 +128,85 @@ export function FinanceiroWorkspaceClient({
     }, 4400);
   }, []);
 
-  async function refreshCashflowSilently() {
-    try {
-      const res = await fetch("/api/financeiro/movements?status=realizado", {
-        cache: "no-store",
-      });
-      const payload = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        data?: FinanceiroDashboardData;
-      };
-      if (res.ok && payload.ok && payload.data) {
-        setCashflowData(payload.data);
-        setCashflowVersion((v) => v + 1);
-        setCashflowDirty(false);
-      }
-    } catch {
-      // Mantém dados atuais em falha transitória
+  async function loadTabData(tab: FinanceiroTabKey, showLoading: boolean) {
+    if (showLoading && loadingTab === tab) return;
+    if (showLoading) {
+      setLoadingTab(tab);
+      setTabError(null);
     }
-  }
-
-  async function refreshAlertsSilently() {
     try {
-      const res = await fetch("/api/financeiro/alerts", {
-        cache: "no-store",
-      });
-      const payload = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        data?: FinancialAlertsTabData;
-      };
-      if (res.ok && payload.ok && payload.data) {
-        setAlertsData(payload.data);
-        setAlertsVersion((v) => v + 1);
-        setAlertsDirty(false);
+      if (tab === "fluxo") {
+        const res = await fetch("/api/financeiro/movements?status=realizado", {
+          cache: "no-store",
+        });
+        const payload = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          data?: FinanceiroDashboardData;
+          error?: { message?: string };
+        };
+        if (res.ok && payload.ok && payload.data) {
+          setCashflowData(payload.data);
+          setCashflowVersion((v) => v + 1);
+          setCashflowDirty(false);
+        } else if (showLoading) {
+          setTabError(
+            payload.error?.message ?? "Não foi possível carregar o Fluxo de Caixa.",
+          );
+        }
+      } else if (tab === "pagar" || tab === "receber") {
+        const endpoint =
+          tab === "pagar"
+            ? "/api/financeiro/payables?status=pending"
+            : "/api/financeiro/receivables?status=pending";
+        const res = await fetch(endpoint, { cache: "no-store" });
+        const payload = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          data?: AccountsTabData;
+          badges?: FinanceiroBadgeCounts;
+          error?: { message?: string };
+        };
+        if (res.ok && payload.ok && payload.data) {
+          if (tab === "pagar") {
+            setPayablesData(payload.data);
+          } else {
+            setReceivablesData(payload.data);
+          }
+          if (payload.badges) {
+            setBadges(payload.badges);
+          }
+        } else if (showLoading) {
+          setTabError(
+            payload.error?.message ?? "Não foi possível carregar os títulos.",
+          );
+        }
+      } else {
+        const res = await fetch("/api/financeiro/alerts", {
+          cache: "no-store",
+        });
+        const payload = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          data?: FinancialAlertsTabData;
+          error?: { message?: string };
+        };
+        if (res.ok && payload.ok && payload.data) {
+          setAlertsData(payload.data);
+          setAlertsVersion((v) => v + 1);
+          setAlertsDirty(false);
+        } else if (showLoading) {
+          setTabError(
+            payload.error?.message ??
+              "Não foi possível carregar os Alertas 07h.",
+          );
+        }
       }
     } catch {
-      // Mantém dados atuais em falha transitória
+      if (showLoading) {
+        setTabError("Erro de conexão ao carregar esta seção financeira.");
+      }
+    } finally {
+      if (showLoading) {
+        setLoadingTab((cur) => (cur === tab ? null : cur));
+      }
     }
   }
 
@@ -148,10 +223,15 @@ export function FinanceiroWorkspaceClient({
 
   function switchTab(nextTab: FinanceiroTabKey) {
     setActiveTab(nextTab);
-    if (nextTab === "fluxo" && cashflowDirty) {
-      void refreshCashflowSilently();
-    } else if (nextTab === "alertas" && alertsDirty) {
-      void refreshAlertsSilently();
+    setTabError(null);
+    if (nextTab === "fluxo" && (!cashflowData || cashflowDirty)) {
+      void loadTabData("fluxo", !cashflowData);
+    } else if (nextTab === "pagar" && !payablesData) {
+      void loadTabData("pagar", true);
+    } else if (nextTab === "receber" && !receivablesData) {
+      void loadTabData("receber", true);
+    } else if (nextTab === "alertas" && (!alertsData || alertsDirty)) {
+      void loadTabData("alertas", !alertsData);
     }
     try {
       const url = new URL(window.location.href);
@@ -232,60 +312,93 @@ export function FinanceiroWorkspaceClient({
           onClick={() => switchTab("alertas")}
         >
           Alertas 07h
-          <span
-            className="tabs__badge"
-            style={
-              alertsData.eligibleRecipientsCount === 0
-                ? { background: "var(--warn-soft)", color: "var(--warn)" }
-                : undefined
-            }
-          >
-            {alertsData.eligibleRecipientsCount}
-          </span>
+          {alertsData ? (
+            <span
+              className="tabs__badge"
+              style={
+                alertsData.eligibleRecipientsCount === 0
+                  ? { background: "var(--warn-soft)", color: "var(--warn)" }
+                  : undefined
+              }
+            >
+              {alertsData.eligibleRecipientsCount}
+            </span>
+          ) : null}
         </button>
       </nav>
 
-      {activeTab === "fluxo" ? (
-        <FinanceiroClient
-          key={`fluxo-${cashflowVersion}`}
-          initialData={cashflowData}
-          canCreate={canCreate}
-          canEdit={canEdit}
-          canDelete={canDelete}
-          onNavigateTab={switchTab}
-        />
+      {tabError &&
+      ((activeTab === "fluxo" && !cashflowData) ||
+        (activeTab === "pagar" && !payablesData) ||
+        (activeTab === "receber" && !receivablesData) ||
+        (activeTab === "alertas" && !alertsData)) ? (
+        <section className="card" style={{ marginTop: 14 }}>
+          <div className="banner banner--bad" style={{ marginBottom: 12 }}>
+            {tabError}
+          </div>
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={() => void loadTabData(activeTab, true)}
+          >
+            Tentar novamente
+          </button>
+        </section>
+      ) : activeTab === "fluxo" ? (
+        cashflowData ? (
+          <FinanceiroClient
+            key={`fluxo-${cashflowVersion}`}
+            initialData={cashflowData}
+            canCreate={canCreate}
+            canEdit={canEdit}
+            canDelete={canDelete}
+            onNavigateTab={switchTab}
+          />
+        ) : (
+          <TabLoadingSkeleton />
+        )
       ) : activeTab === "pagar" ? (
-        <AccountsTabClient
-          key="accounts-pagar"
-          direction="payable"
-          initialData={payablesData}
-          canCreate={canCreate}
-          canEdit={canEdit}
-          canDelete={canDelete}
-          onBadgesUpdated={handleBadgesChange}
-          onDataUpdated={setPayablesData}
-          onCashflowDirty={handleAccountsMutated}
-          onNotify={notify}
-        />
+        payablesData ? (
+          <AccountsTabClient
+            key="accounts-pagar"
+            direction="payable"
+            initialData={payablesData}
+            canCreate={canCreate}
+            canEdit={canEdit}
+            canDelete={canDelete}
+            onBadgesUpdated={handleBadgesChange}
+            onDataUpdated={setPayablesData}
+            onCashflowDirty={handleAccountsMutated}
+            onNotify={notify}
+          />
+        ) : (
+          <TabLoadingSkeleton />
+        )
       ) : activeTab === "receber" ? (
-        <AccountsTabClient
-          key="accounts-receber"
-          direction="receivable"
-          initialData={receivablesData}
-          canCreate={canCreate}
-          canEdit={canEdit}
-          canDelete={canDelete}
-          onBadgesUpdated={handleBadgesChange}
-          onDataUpdated={setReceivablesData}
-          onCashflowDirty={handleAccountsMutated}
-          onNotify={notify}
-        />
-      ) : (
+        receivablesData ? (
+          <AccountsTabClient
+            key="accounts-receber"
+            direction="receivable"
+            initialData={receivablesData}
+            canCreate={canCreate}
+            canEdit={canEdit}
+            canDelete={canDelete}
+            onBadgesUpdated={handleBadgesChange}
+            onDataUpdated={setReceivablesData}
+            onCashflowDirty={handleAccountsMutated}
+            onNotify={notify}
+          />
+        ) : (
+          <TabLoadingSkeleton />
+        )
+      ) : alertsData ? (
         <FinancialAlertsTabClient
           key={`alertas-${alertsVersion}`}
           initialData={alertsData}
           onNotify={notify}
         />
+      ) : (
+        <TabLoadingSkeleton />
       )}
 
       {toasts.length > 0 ? (

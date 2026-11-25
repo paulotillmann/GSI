@@ -77,12 +77,11 @@ export const getServerSessionContext = cache(
     }
 
     const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser();
+    const { data: claimsData, error: claimsError } =
+      await supabase.auth.getClaims();
+    const claims = claimsData?.claims;
 
-    if (userError || !user) {
+    if (claimsError || !claims?.sub) {
       return null;
     }
 
@@ -110,11 +109,13 @@ export const getServerSessionContext = cache(
           : "invited";
 
     return {
-      userId: String(raw.userId ?? user.id),
+      userId: String(raw.userId ?? claims.sub),
       organizationId: String(raw.organizationId ?? ""),
       organizationName: String(raw.organizationName ?? "GSI"),
       name: String(raw.name ?? ""),
-      email: String(raw.email ?? user.email ?? ""),
+      email: String(
+        raw.email ?? (typeof claims.email === "string" ? claims.email : ""),
+      ),
       phone: typeof raw.phone === "string" ? raw.phone : null,
       role,
       status,

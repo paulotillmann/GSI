@@ -195,6 +195,7 @@ export function AppShell({
                     <Link
                       key={item.moduleKey}
                       href={item.href}
+                      prefetch={false}
                       className="snav__item"
                       aria-current={active ? "page" : undefined}
                       title={item.label}
@@ -259,6 +260,7 @@ export function AppShell({
             <Link
               key={item.moduleKey}
               href={item.href}
+              prefetch={false}
               aria-current={active ? "page" : undefined}
             >
               <ModuleIcon moduleKey={item.moduleKey} />
@@ -322,6 +324,7 @@ export function AppShell({
                     <Link
                       key={item.moduleKey}
                       href={item.href}
+                      prefetch={false}
                       className="btn"
                       onClick={() => setMobileMenuOpen(false)}
                       aria-current={active ? "page" : undefined}
