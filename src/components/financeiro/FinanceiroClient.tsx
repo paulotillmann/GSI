@@ -14,10 +14,7 @@ import {
   type FinancialMovementType,
   type FinancialPaymentMethod,
 } from "@/lib/financeiro/types";
-import {
-  getCurrentSaoPauloMonthKey,
-  stepMonthKey,
-} from "@/lib/financeiro/validators";
+import { getCurrentSaoPauloMonthKey } from "@/lib/financeiro/validators";
 import { EmptyState, StatusPill } from "@/components/ds/StatusStates";
 import { FinanceiroCashflowChart } from "@/components/financeiro/FinanceiroCashflowChart";
 import { CashMovementFormModal } from "@/components/financeiro/CashMovementFormModal";

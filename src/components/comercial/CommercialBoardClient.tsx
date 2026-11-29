@@ -6,6 +6,7 @@ import type { ClientSummaryOption } from "@/lib/crm/types";
 import type { CatalogSelectOption } from "@/lib/catalogo/types";
 import {
   COMMERCIAL_KANBAN_COLUMNS,
+  ORDER_STATUS_LABELS,
   type CommercialBoardCard,
   type CommercialBoardResult,
   type CommercialTableRow,
@@ -18,6 +19,7 @@ import {
 import { EmptyState, StatusPill } from "@/components/ds/StatusStates";
 import { QuoteFormModal } from "@/components/comercial/QuoteFormModal";
 import { ConvertQuoteToOrderModal } from "@/components/comercial/ConvertQuoteToOrderModal";
+import { SendQuoteWhatsappModal } from "@/components/comercial/SendQuoteWhatsappModal";
 import { CommercialDetailDrawer } from "@/components/comercial/CommercialDetailDrawer";
 
 interface CommercialBoardClientProps {
@@ -33,7 +35,7 @@ interface CommercialBoardClientProps {
 interface PendingDragConfirm {
   card: CommercialBoardCard;
   targetColumn: KanbanColumnId;
-  mode: "approve_quote" | "close_quote" | "conclude_order" | "cancel_order";
+  mode: "close_quote" | "conclude_order" | "cancel_order" | "reopen_order";
   chosenStatus: QuoteStatus | OrderStatus;
   note: string;
 }
@@ -109,6 +111,10 @@ export function CommercialBoardClient({
 
   const [convertModalOpen, setConvertModalOpen] = useState(false);
   const [convertingQuote, setConvertingQuote] =
+    useState<QuoteDetailView | null>(null);
+
+  const [sendWhatsappOpen, setSendWhatsappOpen] = useState(false);
+  const [sendingWhatsappQuote, setSendingWhatsappQuote] =
     useState<QuoteDetailView | null>(null);
 
   const [drawerLoading, setDrawerLoading] = useState(false);
@@ -293,6 +299,30 @@ export function CommercialBoardClient({
     [notify, refreshOptions],
   );
 
+  const openSendWhatsappModalForQuoteId = useCallback(
+    async (quoteId: string) => {
+      const response = await fetch(`/api/comercial/quotes/${quoteId}`, {
+        cache: "no-store",
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        quote?: QuoteDetailView;
+        error?: { message?: string };
+      };
+      if (!response.ok || !data.ok || !data.quote) {
+        notify(
+          data.error?.message ??
+            "Não foi possível carregar o orçamento para envio via WhatsApp.",
+          true,
+        );
+        return;
+      }
+      setSendingWhatsappQuote(data.quote);
+      setSendWhatsappOpen(true);
+    },
+    [notify],
+  );
+
   const cardsByColumn = useMemo(() => {
     const map = new Map<KanbanColumnId, CommercialBoardCard[]>();
     for (const col of COMMERCIAL_KANBAN_COLUMNS) {
@@ -353,27 +383,27 @@ export function CommercialBoardClient({
     }
 
     if (card.entityKind === "quote") {
-      // Regra inviolável SPEC-06: conversão nunca automática ao arrastar!
+      // Arrastar qualquer orçamento aberto para Pedido Confirmado abre a revisão manual
+      if (targetColumn === "order:confirmado") {
+        if (card.status === "recusado" || card.status === "cancelado") {
+          notify(
+            "Reabra o orçamento para rascunho antes de convertê-lo em pedido.",
+            true,
+          );
+          return;
+        }
+        void openConvertModalForQuoteId(card.entityId);
+        return;
+      }
+
       if (
-        targetColumn === "order:confirmado" ||
         targetColumn === "order:em_execucao" ||
         targetColumn === "order:concluido"
       ) {
         notify(
-          "Conversão em pedido nunca é automática por arrasto. Use o botão 'Converter em pedido' para revisar e confirmar.",
+          "Arraste o orçamento para 'Pedido Confirmado' ou clique em 'Converter em pedido' para revisar e gerar o pedido primeiro.",
           true,
         );
-        return;
-      }
-
-      if (targetColumn === "quote:aprovado") {
-        setPendingDragConfirm({
-          card,
-          targetColumn,
-          mode: "approve_quote",
-          chosenStatus: "aprovado",
-          note: "",
-        });
         return;
       }
 
@@ -388,6 +418,11 @@ export function CommercialBoardClient({
         return;
       }
 
+      if (targetColumn === "quote:enviado" && card.status === "rascunho") {
+        void openSendWhatsappModalForQuoteId(card.entityId);
+        return;
+      }
+
       const nextStatus: QuoteStatus =
         targetColumn === "quote:enviado" ? "enviado" : "rascunho";
       void executeCardStatusTransition(card, nextStatus);
@@ -397,8 +432,7 @@ export function CommercialBoardClient({
     // Card é Pedido
     if (
       targetColumn === "quote:rascunho" ||
-      targetColumn === "quote:enviado" ||
-      targetColumn === "quote:aprovado"
+      targetColumn === "quote:enviado"
     ) {
       notify(
         "Pedidos já confirmados não podem retornar às etapas de orçamento.",
@@ -407,16 +441,11 @@ export function CommercialBoardClient({
       return;
     }
 
-    if (card.status === "concluido" || card.status === "cancelado") {
-      notify("Pedidos concluídos ou cancelados não permitem retorno.", true);
-      return;
-    }
-
     if (targetColumn === "order:concluido") {
       setPendingDragConfirm({
         card,
         targetColumn,
-        mode: "conclude_order",
+        mode: card.status === "cancelado" ? "reopen_order" : "conclude_order",
         chosenStatus: "concluido",
         note: "",
       });
@@ -436,6 +465,18 @@ export function CommercialBoardClient({
 
     const nextOrderStatus: OrderStatus =
       targetColumn === "order:em_execucao" ? "em_execucao" : "confirmado";
+
+    if (card.status === "concluido" || card.status === "cancelado") {
+      setPendingDragConfirm({
+        card,
+        targetColumn,
+        mode: "reopen_order",
+        chosenStatus: nextOrderStatus,
+        note: "",
+      });
+      return;
+    }
+
     void executeCardStatusTransition(card, nextOrderStatus);
   }
 
@@ -667,7 +708,9 @@ export function CommercialBoardClient({
                             >
                               {card.entityKind === "order"
                                 ? "Pedido"
-                                : "Orçamento"}
+                                : card.status === "aprovado"
+                                  ? "Aprovado"
+                                  : "Orçamento"}
                             </StatusPill>
                           </div>
 
@@ -863,7 +906,8 @@ export function CommercialBoardClient({
                             PDF
                           </a>
                           {row.entityKind === "quote" &&
-                          row.status === "aprovado" &&
+                          row.status !== "recusado" &&
+                          row.status !== "cancelado" &&
                           !row.convertedOrderCode &&
                           canEdit ? (
                             <button
@@ -945,11 +989,13 @@ export function CommercialBoardClient({
                   </label>
                 ) : (
                   <p style={{ fontSize: "var(--fs-sm)" }}>
-                    {pendingDragConfirm.mode === "approve_quote"
-                      ? "Deseja marcar este orçamento como Aprovado? Depois da aprovação você poderá convertê-lo manualmente em Pedido."
-                      : pendingDragConfirm.mode === "conclude_order"
-                        ? "Deseja finalizar este pedido como Concluído?"
-                        : "Deseja cancelar este pedido? Esta ação trava alterações futuras de etapa."}
+                    {pendingDragConfirm.mode === "conclude_order"
+                      ? "Deseja finalizar este pedido como Concluído?"
+                      : pendingDragConfirm.mode === "reopen_order"
+                        ? pendingDragConfirm.card.status === "cancelado"
+                          ? `Deseja reabrir este pedido cancelado para ${ORDER_STATUS_LABELS[pendingDragConfirm.chosenStatus as OrderStatus]}? A Conta a Receber vinculada também será reativada no Financeiro.`
+                          : `Deseja reabrir este pedido concluído para ${ORDER_STATUS_LABELS[pendingDragConfirm.chosenStatus as OrderStatus]}?`
+                        : "Deseja cancelar este pedido? Contas a Receber ainda em aberto também serão canceladas (estorne eventuais baixas antes, se houver)."}
                   </p>
                 )}
 
@@ -1040,6 +1086,37 @@ export function CommercialBoardClient({
         }}
       />
 
+      {/* Modal Envio de Orçamento em PDF via WhatsApp */}
+      <SendQuoteWhatsappModal
+        key={`${sendWhatsappOpen ? "open" : "closed"}:${sendingWhatsappQuote?.id ?? "none"}:${sendingWhatsappQuote?.status ?? ""}`}
+        open={sendWhatsappOpen}
+        quote={sendingWhatsappQuote}
+        onClose={() => {
+          setSendWhatsappOpen(false);
+          setSendingWhatsappQuote(null);
+        }}
+        onSent={async ({
+          quote: updatedQuote,
+          transitionedToSent,
+          phoneSavedToClient,
+        }) => {
+          setSendWhatsappOpen(false);
+          setSendingWhatsappQuote(null);
+          if (activeQuote && activeQuote.id === updatedQuote.id) {
+            setActiveQuote(updatedQuote);
+          }
+          await fetchBoard({ search, typeFilter, statusFilter });
+          if (phoneSavedToClient) {
+            await refreshOptions();
+          }
+          notify(
+            transitionedToSent
+              ? `PDF de ${updatedQuote.documentCode} enviado via WhatsApp e status atualizado para Enviado.`
+              : `PDF de ${updatedQuote.documentCode} reenviado ao cliente via WhatsApp.`,
+          );
+        }}
+      />
+
       {/* Drawer Unificado de Detalhes */}
       <CommercialDetailDrawer
         key={activeOrder?.id ?? activeQuote?.id ?? "drawer-empty"}
@@ -1057,6 +1134,10 @@ export function CommercialBoardClient({
           setEditingQuote(quote);
           setQuoteModalMode("edit");
           setQuoteModalOpen(true);
+        }}
+        onRequestSendQuoteWhatsapp={(quote) => {
+          setSendingWhatsappQuote(quote);
+          setSendWhatsappOpen(true);
         }}
         onRequestConvertQuote={async (quote) => {
           await refreshOptions();

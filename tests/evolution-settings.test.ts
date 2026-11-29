@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  EVOLUTION_TEST_MESSAGE_MAX_LENGTH,
   maskEvolutionApiKey,
   normalizeEvolutionBaseUrl,
   normalizeEvolutionInstanceName,
   testEvolutionConnection,
   validateEvolutionConfigInput,
+  validateEvolutionTestMessageInput,
 } from "../src/lib/integrations/evolution";
 
 describe("evolution settings helpers", () => {
@@ -118,5 +120,19 @@ describe("evolution settings helpers", () => {
     expect(result.ok).toBe(false);
     expect(result.status).toBe("error");
     expect(result.message).toContain("não autorizada");
+  });
+
+  it("valida mensagem de teste rejeitando vazia ou acima do limite e preservando conteúdo digitado", () => {
+    expect(() => validateEvolutionTestMessageInput("")).toThrow();
+    expect(() => validateEvolutionTestMessageInput("   \n\t  ")).toThrow();
+    expect(() =>
+      validateEvolutionTestMessageInput(
+        "a".repeat(EVOLUTION_TEST_MESSAGE_MAX_LENGTH + 1),
+      ),
+    ).toThrow();
+
+    expect(
+      validateEvolutionTestMessageInput("  Olá!\nTeste de envio WhatsApp.  "),
+    ).toBe("Olá!\nTeste de envio WhatsApp.");
   });
 });

@@ -39,24 +39,10 @@ export const GSI_NAV_ITEMS: readonly NavModuleItem[] = [
     group: "operacional",
   },
   {
-    moduleKey: "agenda",
-    label: "Agenda",
-    shortLabel: "Agenda",
-    href: "/agenda",
-    group: "operacional",
-  },
-  {
     moduleKey: "crm",
     label: "Clientes",
     shortLabel: "Clientes",
     href: "/clientes",
-    group: "operacional",
-  },
-  {
-    moduleKey: "orcamentos",
-    label: "Orçamentos e Pedidos",
-    shortLabel: "Orçamentos",
-    href: "/orcamentos-pedidos",
     group: "operacional",
   },
   {
@@ -67,10 +53,24 @@ export const GSI_NAV_ITEMS: readonly NavModuleItem[] = [
     group: "operacional",
   },
   {
+    moduleKey: "orcamentos",
+    label: "Orçamentos e Pedidos",
+    shortLabel: "Orçamentos",
+    href: "/orcamentos-pedidos",
+    group: "operacional",
+  },
+  {
     moduleKey: "notas",
     label: "Bloco de Notas",
     shortLabel: "Notas",
     href: "/bloco-de-notas",
+    group: "assistente",
+  },
+  {
+    moduleKey: "agenda",
+    label: "Agenda",
+    shortLabel: "Agenda",
+    href: "/agenda",
     group: "assistente",
   },
   {
@@ -166,6 +166,10 @@ export function resolveRouteNavigationMeta(
 
   if (pathname.startsWith("/configuracoes/whatsapp")) {
     return { sectionLabel: "Configurações", pageLabel: "WhatsApp (Evolution)" };
+  }
+
+  if (pathname.startsWith("/configuracoes/aparencia")) {
+    return { sectionLabel: "Configurações", pageLabel: "Aparência" };
   }
 
   if (pathname.startsWith("/configuracoes/usuarios")) {

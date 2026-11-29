@@ -19,7 +19,6 @@ export type CommercialItemType = "produto" | "servico";
 export type KanbanColumnId =
   | "quote:rascunho"
   | "quote:enviado"
-  | "quote:aprovado"
   | "order:confirmado"
   | "order:em_execucao"
   | "order:concluido"
@@ -66,6 +65,7 @@ export const HISTORY_EVENT_LABELS: Record<string, string> = {
   quote_created: "Orçamento criado",
   quote_updated: "Orçamento atualizado",
   quote_status_changed: "Status do orçamento alterado",
+  quote_sent_whatsapp: "PDF enviado ao cliente via WhatsApp",
   manual_price_override: "Preço manual diferente do catálogo",
   quote_converted_to_order: "Orçamento convertido manualmente em pedido",
   order_created: "Pedido confirmado",
@@ -91,16 +91,9 @@ export const COMMERCIAL_KANBAN_COLUMNS: readonly KanbanColumnDefinition[] = [
   {
     id: "quote:enviado",
     title: "Enviado",
-    subtitle: "Aguardando retorno",
+    subtitle: "Aguardando retorno / conversão",
     entityKind: "quote",
     targetStatus: "enviado",
-  },
-  {
-    id: "quote:aprovado",
-    title: "Aprovado",
-    subtitle: "Pronto p/ converter",
-    entityKind: "quote",
-    targetStatus: "aprovado",
   },
   {
     id: "order:confirmado",

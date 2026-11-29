@@ -33,6 +33,8 @@ export interface AdminActionContext {
   adminClient: SupabaseClient;
   callerId: string;
   orgId: string;
+  supabaseUrl: string;
+  anonKey: string;
 }
 
 export function jsonResponse(body: unknown, status = 200) {

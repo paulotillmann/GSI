@@ -9,6 +9,8 @@ import {
 } from "@/lib/auth/guards";
 import {
   createDefaultPermissionsDraft,
+  createZeroPermissionsDraft,
+  hasAnyVisibleModule,
   type ModulePermissionDraft,
   type ModulePermissionsDraftMap,
 } from "@/lib/auth/admin-service";
@@ -23,7 +25,6 @@ export interface UserRowItem {
   phone: string | null;
   role: UserRole;
   status: UserStatus;
-  invited_at: string | null;
   activated_at: string | null;
   disabled_at: string | null;
   created_at: string;
@@ -91,8 +92,8 @@ export function UsersManagementClient({
     null,
   );
 
-  // Modal state (novo convite ou edição)
-  const [modalMode, setModalMode] = useState<"closed" | "invite" | "edit">(
+  // Modal state (edição ou aprovação de cadastro pendente)
+  const [modalMode, setModalMode] = useState<"closed" | "edit" | "approve">(
     "closed",
   );
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
@@ -104,10 +105,13 @@ export function UsersManagementClient({
   const [formRole, setFormRole] = useState<UserRole>("usuario");
   const [formStatus, setFormStatus] = useState<UserStatus>("active");
   const [formPerms, setFormPerms] = useState<ModulePermissionsDraftMap>(() =>
-    createDefaultPermissionsDraft("usuario"),
+    createZeroPermissionsDraft(),
   );
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Modal de confirmação para exclusão de cadastro pendente
+  const [rejectTarget, setRejectTarget] = useState<UserRowItem | null>(null);
 
   function notify(text: string, warn = false) {
     setToast({ text, warn });
@@ -134,7 +138,10 @@ export function UsersManagementClient({
   const permsByUser = useMemo(() => {
     const map = new Map<string, ModulePermissionsDraftMap>();
     for (const user of users) {
-      const draft = createDefaultPermissionsDraft(user.role);
+      const draft =
+        user.role === "administrador"
+          ? createDefaultPermissionsDraft("administrador")
+          : createZeroPermissionsDraft();
       if (user.role !== "administrador") {
         for (const p of permissions) {
           if (p.user_id === user.user_id && p.module_key !== "configuracoes") {
@@ -156,7 +163,7 @@ export function UsersManagementClient({
     return {
       all: users.length,
       active: users.filter((u) => u.status === "active").length,
-      invited: users.filter((u) => u.status === "invited").length,
+      pending: users.filter((u) => u.status === "pending").length,
       disabled: users.filter((u) => u.status === "disabled").length,
     };
   }, [users]);
@@ -174,30 +181,20 @@ export function UsersManagementClient({
     });
   }, [users, search, statusFilter]);
 
-  function openInviteModal() {
-    setModalMode("invite");
-    setEditingUserId(null);
-    setEditingOriginalStatus("active");
-    setFormName("");
-    setFormEmail("");
-    setFormPhone("");
-    setFormRole("usuario");
-    setFormStatus("active");
-    setFormPerms(createDefaultPermissionsDraft("usuario"));
-    setFormError(null);
-  }
-
-  function openEditModal(user: UserRowItem) {
-    setModalMode("edit");
+  function openEditModal(user: UserRowItem, mode: "edit" | "approve" = "edit") {
+    setModalMode(mode);
     setEditingUserId(user.user_id);
     setEditingOriginalStatus(user.status);
     setFormName(user.name);
     setFormEmail(user.email);
     setFormPhone(user.phone ? formatPhoneBr(user.phone) : "");
     setFormRole(user.role);
-    setFormStatus(user.status);
+    setFormStatus(mode === "approve" ? "active" : user.status);
     setFormPerms(
-      permsByUser.get(user.user_id) ?? createDefaultPermissionsDraft(user.role),
+      permsByUser.get(user.user_id) ??
+        (user.role === "administrador"
+          ? createDefaultPermissionsDraft("administrador")
+          : createZeroPermissionsDraft()),
     );
     setFormError(null);
   }
@@ -206,8 +203,6 @@ export function UsersManagementClient({
     setFormRole(nextRole);
     if (nextRole === "administrador") {
       setFormPerms(createDefaultPermissionsDraft("administrador"));
-    } else if (modalMode === "invite") {
-      setFormPerms(createDefaultPermissionsDraft("usuario"));
     } else {
       setFormPerms((prev) => ({
         ...prev,
@@ -254,29 +249,29 @@ export function UsersManagementClient({
   async function handleModalSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError(null);
+
+    const isApproving =
+      editingOriginalStatus === "pending" && formStatus === "active";
+    if (isApproving && !hasAnyVisibleModule(formRole, formPerms)) {
+      setFormError(
+        "Selecione pelo menos um módulo de acesso ou altere o perfil para Administrador antes de aprovar.",
+      );
+      return;
+    }
+
     setSubmitting(true);
 
     try {
-      const payload =
-        modalMode === "invite"
-          ? {
-              action: "invite",
-              name: formName,
-              email: formEmail,
-              phone: formPhone || null,
-              role: formRole,
-              permissions: formPerms,
-            }
-          : {
-              action: "update_permissions",
-              userId: editingUserId,
-              name: formName,
-              email: formEmail,
-              phone: formPhone || null,
-              role: formRole,
-              status: formStatus,
-              permissions: formPerms,
-            };
+      const payload = {
+        action: "update_permissions",
+        userId: editingUserId,
+        name: formName,
+        email: formEmail,
+        phone: formPhone || null,
+        role: formRole,
+        status: formStatus,
+        permissions: formPerms,
+      };
 
       const res = await fetch("/api/admin/users", {
         method: "POST",
@@ -284,7 +279,7 @@ export function UsersManagementClient({
         body: JSON.stringify(payload),
       });
 
-      const data = (await res.json()) as {
+      const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         error?: string | { message?: string };
       };
@@ -300,14 +295,12 @@ export function UsersManagementClient({
       }
 
       const wasInactivated =
-        modalMode === "edit" &&
-        editingOriginalStatus !== "disabled" &&
-        formStatus === "disabled";
+        editingOriginalStatus !== "disabled" && formStatus === "disabled";
       setModalMode("closed");
       await refreshUsers();
       notify(
-        modalMode === "invite"
-          ? "Convite enviado por e-mail com sucesso."
+        isApproving
+          ? "Acesso aprovado e permissões salvas com sucesso."
           : wasInactivated
             ? "Usuário inativado e dados atualizados com sucesso."
             : "Dados e permissões do usuário atualizados com sucesso.",
@@ -319,15 +312,20 @@ export function UsersManagementClient({
     }
   }
 
-  async function handleResendInvite(user: UserRowItem) {
-    setBusyId(user.user_id);
+  async function handleConfirmRejectPending() {
+    if (!rejectTarget) return;
+    const target = rejectTarget;
+    setBusyId(target.user_id);
     try {
       const res = await fetch("/api/admin/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "resend_invite", userId: user.user_id }),
+        body: JSON.stringify({
+          action: "delete_pending",
+          userId: target.user_id,
+        }),
       });
-      const data = (await res.json()) as {
+      const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         error?: string | { message?: string };
       };
@@ -335,16 +333,22 @@ export function UsersManagementClient({
         const msg =
           typeof data.error === "string"
             ? data.error
-            : data.error?.message ?? "Falha ao reenviar convite.";
+            : data.error?.message ?? "Falha ao recusar cadastro.";
         notify(msg, true);
         return;
       }
+      setRejectTarget(null);
       await refreshUsers();
-      notify(`Convite reenviado para ${user.email}.`);
+      notify(`Cadastro pendente de ${target.name} recusado e removido.`);
+    } catch {
+      notify("Erro de comunicação ao recusar cadastro.", true);
     } finally {
       setBusyId(null);
     }
   }
+
+  const isApprovingNow =
+    editingOriginalStatus === "pending" && formStatus === "active";
 
   return (
     <div style={{ paddingTop: 14 }}>
@@ -352,21 +356,9 @@ export function UsersManagementClient({
         <div className="phead__text">
           <h1>Configurações</h1>
           <p>
-            Gerencie colaboradores, convites por e-mail, perfis e permissões por
-            módulo.
+            Gerencie colaboradores, aprove novos cadastros realizados na tela de
+            login, perfis e permissões por módulo.
           </p>
-        </div>
-        <div className="phead__actions">
-          <button
-            type="button"
-            className="btn btn--primary"
-            onClick={openInviteModal}
-          >
-            <svg className="ico" viewBox="0 0 24 24">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            <span>Novo usuário</span>
-          </button>
         </div>
       </div>
 
@@ -410,10 +402,10 @@ export function UsersManagementClient({
           <button
             type="button"
             className="chip"
-            aria-pressed={statusFilter === "invited"}
-            onClick={() => setStatusFilter("invited")}
+            aria-pressed={statusFilter === "pending"}
+            onClick={() => setStatusFilter("pending")}
           >
-            Convite pendente <span className="badge">{counts.invited}</span>
+            Aguardando aprovação <span className="badge">{counts.pending}</span>
           </button>
           <button
             type="button"
@@ -430,7 +422,7 @@ export function UsersManagementClient({
         {filteredUsers.length === 0 ? (
           <EmptyState
             title="Nenhum usuário encontrado"
-            description="Ajuste os filtros de busca ou convide um novo colaborador."
+            description="Ajuste os filtros de busca. Novos usuários cadastrados na tela de login aparecerão aqui para aprovação."
           />
         ) : (
           <div className="table-wrap">
@@ -466,7 +458,7 @@ export function UsersManagementClient({
                           <div className="cell__text">
                             <b>
                               {user.name}
-                              {isSelf ? " (você)" : ""}
+                              {isSelf ? " (Você)" : ""}
                             </b>
                             <small>{user.email}</small>
                           </div>
@@ -476,21 +468,27 @@ export function UsersManagementClient({
                         {user.phone ? formatPhoneBr(user.phone) : "—"}
                       </td>
                       <td>
-                        {user.role === "administrador" ? "Administrador" : "Usuário"}
+                        {user.role === "administrador"
+                          ? "Administrador"
+                          : "Usuário"}
                       </td>
                       <td className="m-tag">
                         {user.status === "active" ? (
                           <StatusPill tone="good">Ativo</StatusPill>
-                        ) : user.status === "invited" ? (
-                          <StatusPill tone="warn">Convite pendente</StatusPill>
+                        ) : user.status === "pending" ? (
+                          <StatusPill tone="warn">
+                            Aguardando aprovação
+                          </StatusPill>
                         ) : (
                           <StatusPill tone="bad">Desativado</StatusPill>
                         )}
                       </td>
                       <td className="muted">
-                        {user.role === "administrador"
-                          ? "Acesso total (9 módulos)"
-                          : `${visibleModulesCount} módulo(s)`}
+                        {user.status === "pending"
+                          ? "Sem permissão (aguardando liberação)"
+                          : user.role === "administrador"
+                            ? "Acesso total (9 módulos)"
+                            : `${visibleModulesCount} módulo(s)`}
                       </td>
                       <td className="r m-end">
                         <div
@@ -501,25 +499,36 @@ export function UsersManagementClient({
                             justifyContent: "flex-end",
                           }}
                         >
+                          {user.status === "pending" ? (
+                            <>
+                              <button
+                                type="button"
+                                className="btn btn--primary btn--sm"
+                                onClick={() => openEditModal(user, "approve")}
+                                disabled={busyId === user.user_id}
+                              >
+                                Aprovar
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn--sm"
+                                style={{ color: "var(--bad)" }}
+                                onClick={() => setRejectTarget(user)}
+                                disabled={busyId === user.user_id}
+                              >
+                                Recusar
+                              </button>
+                            </>
+                          ) : null}
+
                           <button
                             type="button"
                             className="btn btn--sm"
-                            onClick={() => openEditModal(user)}
+                            onClick={() => openEditModal(user, "edit")}
                             disabled={busyId === user.user_id}
                           >
                             Editar
                           </button>
-
-                          {user.status === "invited" ? (
-                            <button
-                              type="button"
-                              className="btn btn--sm"
-                              onClick={() => handleResendInvite(user)}
-                              disabled={busyId === user.user_id}
-                            >
-                              Reenviar convite
-                            </button>
-                          ) : null}
                         </div>
                       </td>
                     </tr>
@@ -535,7 +544,10 @@ export function UsersManagementClient({
         <div className="chead">
           <div className="chead__text">
             <h2>Auditoria recente de acessos</h2>
-            <p>Eventos sanitizados de convite, permissão e status (sem tokens ou senhas)</p>
+            <p>
+              Eventos sanitizados de cadastro, aprovação, permissão e status
+              (sem tokens ou senhas)
+            </p>
           </div>
         </div>
         {audits.length === 0 ? (
@@ -570,13 +582,13 @@ export function UsersManagementClient({
               <div className="modal__head">
                 <div style={{ flex: 1 }}>
                   <h2 id="user-modal-title">
-                    {modalMode === "invite"
-                      ? "Novo usuário (convite por e-mail)"
+                    {modalMode === "approve"
+                      ? "Aprovar acesso e definir permissões"
                       : "Editar usuário e permissões"}
                   </h2>
                   <p>
-                    {modalMode === "invite"
-                      ? "O colaborador receberá um link seguro para definir a própria senha."
+                    {modalMode === "approve"
+                      ? "Revise os dados cadastrados, escolha o perfil e marque os módulos permitidos antes de liberar o acesso."
                       : "Atualize os dados cadastrais, status de acesso e permissões por módulo."}
                   </p>
                 </div>
@@ -652,49 +664,50 @@ export function UsersManagementClient({
                         onChange={(e) =>
                           handleRoleChange(e.target.value as UserRole)
                         }
-                        disabled={
-                          modalMode === "edit" && editingUserId === currentUserId
-                        }
+                        disabled={editingUserId === currentUserId}
                       >
                         <option value="usuario">Usuário</option>
                         <option value="administrador">Administrador</option>
                       </select>
-                      {modalMode === "edit" && editingUserId === currentUserId ? (
+                      {editingUserId === currentUserId ? (
                         <small className="muted">
-                          Por segurança, você não pode alterar o próprio perfil de administrador. Para outros usuários, o campo fica liberado.
+                          Por segurança, você não pode alterar o próprio perfil
+                          de administrador. Para outros usuários, o campo fica
+                          liberado.
                         </small>
                       ) : null}
                     </label>
 
-                    {modalMode === "edit" ? (
-                      <label className="field">
-                        <span>Status de acesso</span>
-                        <select
-                          className="select"
-                          value={formStatus}
-                          onChange={(e) =>
-                            setFormStatus(e.target.value as UserStatus)
-                          }
-                          disabled={editingUserId === currentUserId}
-                        >
-                          {editingOriginalStatus === "invited" ? (
-                            <option value="invited">Convite pendente</option>
-                          ) : (
-                            <option value="active">Ativo</option>
-                          )}
-                          <option value="disabled">Inativo (desativado)</option>
-                        </select>
-                        <small className="muted">
-                          {editingUserId === currentUserId
-                            ? "Você não pode inativar a própria conta."
-                            : formStatus === "disabled"
-                              ? "Usuário inativo tem o acesso bloqueado imediatamente no sistema."
-                              : editingOriginalStatus === "invited"
-                                ? "Aguardando aceite do convite; você pode inativar o acesso se necessário."
-                                : "Usuário com acesso liberado conforme as permissões abaixo."}
-                        </small>
-                      </label>
-                    ) : null}
+                    <label className="field">
+                      <span>Status de acesso</span>
+                      <select
+                        className="select"
+                        value={formStatus}
+                        onChange={(e) =>
+                          setFormStatus(e.target.value as UserStatus)
+                        }
+                        disabled={editingUserId === currentUserId}
+                      >
+                        {editingOriginalStatus === "pending" ? (
+                          <option value="pending">Aguardando aprovação</option>
+                        ) : null}
+                        <option value="active">
+                          {editingOriginalStatus === "pending"
+                            ? "Ativo (aprovar acesso)"
+                            : "Ativo"}
+                        </option>
+                        <option value="disabled">Inativo (desativado)</option>
+                      </select>
+                      <small className="muted">
+                        {editingUserId === currentUserId
+                          ? "Você não pode inativar a própria conta."
+                          : formStatus === "disabled"
+                            ? "Usuário inativo tem o acesso bloqueado imediatamente no sistema."
+                            : formStatus === "pending"
+                              ? "Usuário permanece sem acesso até que o status seja alterado para Ativo."
+                              : "Usuário com acesso liberado conforme as permissões abaixo."}
+                      </small>
+                    </label>
                   </div>
 
                   <div>
@@ -706,8 +719,8 @@ export function UsersManagementClient({
                         color: "var(--ink-2)",
                       }}
                     >
-                      Permissões por módulo (Financeiro negado por padrão para
-                      Usuário)
+                      Permissões por módulo (novos cadastros iniciam sem
+                      permissões)
                     </p>
                     <div className="card card--well" style={{ padding: 0 }}>
                       <table className="table">
@@ -746,7 +759,9 @@ export function UsersManagementClient({
                                       aria-label={`${MODULE_LABELS[moduleKey]} - ${field}`}
                                       className="check"
                                       disabled={locked}
-                                      onClick={() => togglePerm(moduleKey, field)}
+                                      onClick={() =>
+                                        togglePerm(moduleKey, field)
+                                      }
                                     >
                                       {perm[field] ? (
                                         <svg
@@ -787,12 +802,74 @@ export function UsersManagementClient({
                   >
                     {submitting
                       ? "Processando..."
-                      : modalMode === "invite"
-                        ? "Enviar convite"
+                      : isApprovingNow
+                        ? "Aprovar e salvar"
                         : "Salvar alterações"}
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        </>
+      ) : null}
+
+      {rejectTarget ? (
+        <>
+          <div className="scrim" onClick={() => setRejectTarget(null)} />
+          <div className="modal-wrap">
+            <div
+              className="modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="reject-modal-title"
+            >
+              <div className="modal__head">
+                <div style={{ flex: 1 }}>
+                  <h2 id="reject-modal-title">Recusar e excluir cadastro</h2>
+                  <p>
+                    Esta ação remove definitivamente a solicitação pendente de{" "}
+                    <b>{rejectTarget.name}</b> ({rejectTarget.email}).
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="ibtn ibtn--sm ibtn--flat"
+                  aria-label="Fechar"
+                  onClick={() => setRejectTarget(null)}
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="modal__body">
+                <p className="muted">
+                  O usuário perderá a conta criada na tela de login e precisará
+                  se cadastrar novamente caso deseje solicitar acesso no futuro.
+                </p>
+              </div>
+              <div className="modal__foot">
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setRejectTarget(null)}
+                  disabled={busyId === rejectTarget.user_id}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  style={{
+                    background: "var(--bad)",
+                    borderColor: "var(--bad)",
+                  }}
+                  onClick={handleConfirmRejectPending}
+                  disabled={busyId === rejectTarget.user_id}
+                >
+                  {busyId === rejectTarget.user_id
+                    ? "Removendo..."
+                    : "Confirmar exclusão"}
+                </button>
+              </div>
             </div>
           </div>
         </>
@@ -822,4 +899,3 @@ export function UsersManagementClient({
     </div>
   );
 }
-

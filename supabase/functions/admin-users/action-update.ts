@@ -11,10 +11,10 @@ import {
   normalizePhoneBr,
 } from "./validators.ts";
 
-type UserStatus = "invited" | "active" | "disabled";
+type UserStatus = "pending" | "active" | "disabled";
 
 function parseStatus(raw: unknown, fallback: UserStatus): UserStatus {
-  if (raw === "invited" || raw === "active" || raw === "disabled") {
+  if (raw === "pending" || raw === "active" || raw === "disabled") {
     return raw;
   }
   return fallback;
@@ -70,22 +70,37 @@ export async function handleUpdatePermissions(
     );
   }
 
-  if (currentStatus === "invited" && nextStatus === "active") {
+  if (currentStatus !== "pending" && nextStatus === "pending") {
     return jsonResponse(
       {
         ok: false,
         error:
-          "Usuário convidado só é ativado após aceitar o convite e definir senha.",
+          "Não é possível retornar um usuário já aprovado ou desativado para pendente.",
       },
       400,
     );
   }
 
-  if (currentStatus !== "invited" && nextStatus === "invited") {
+  const permRows = buildPermissionsRows(
+    targetUserId,
+    orgId,
+    role,
+    payload?.permissions as
+      | Partial<Record<ModuleKey, ModuleInput>>
+      | undefined,
+  );
+
+  const isApproving = currentStatus === "pending" && nextStatus === "active";
+  if (
+    isApproving &&
+    role !== "administrador" &&
+    !permRows.some((row) => row.module_key !== "configuracoes" && row.can_view)
+  ) {
     return jsonResponse(
       {
         ok: false,
-        error: "Não é possível retornar um usuário já ativado ou desativado para pendente.",
+        error:
+          "Selecione pelo menos um módulo de acesso ou altere o perfil para Administrador antes de aprovar.",
       },
       400,
     );
@@ -121,7 +136,7 @@ export async function handleUpdatePermissions(
 
     if (emailChanged) {
       authUpdate.email = email;
-      authUpdate.email_confirm = currentStatus !== "invited";
+      authUpdate.email_confirm = true;
     }
     if (nameChanged || emailChanged) {
       authUpdate.user_metadata = { name };
@@ -183,14 +198,6 @@ export async function handleUpdatePermissions(
     );
   }
 
-  const permRows = buildPermissionsRows(
-    targetUserId,
-    orgId,
-    role,
-    payload?.permissions as
-      | Partial<Record<ModuleKey, ModuleInput>>
-      | undefined,
-  );
   await adminClient.from("module_permissions").upsert(permRows);
 
   await adminClient.from("audit_events").insert({
@@ -210,12 +217,16 @@ export async function handleUpdatePermissions(
     await adminClient.from("audit_events").insert({
       organization_id: orgId,
       actor_id: callerId,
-      action: nextStatus === "disabled" ? "user.disabled" : "user.reactivated",
+      action: isApproving
+        ? "user.approved"
+        : nextStatus === "disabled"
+          ? "user.disabled"
+          : "user.reactivated",
       entity_type: "profile",
       entity_id: targetUserId,
-      metadata_sanitized: { status: nextStatus },
+      metadata_sanitized: { email, role, status: nextStatus },
     });
   }
 
-  return jsonResponse({ ok: true });
+  return jsonResponse({ ok: true, approved: isApproving });
 }

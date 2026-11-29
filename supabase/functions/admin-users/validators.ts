@@ -59,7 +59,7 @@ export function buildPermissionsRows(
       };
     }
     const entry = input?.[moduleKey];
-    const canView = entry?.canView ?? (moduleKey === "dashboard");
+    const canView = Boolean(entry?.canView);
     return {
       user_id: userId,
       organization_id: organizationId,

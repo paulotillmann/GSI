@@ -82,7 +82,7 @@ export interface AgendaMemberOption {
   userId: string;
   name: string;
   role: "administrador" | "usuario";
-  status: "invited" | "active" | "disabled";
+  status: "pending" | "active" | "disabled";
   hasPhone: boolean;
 }
 

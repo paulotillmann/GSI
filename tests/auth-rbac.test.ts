@@ -1,13 +1,24 @@
 import { describe, expect, it } from "vitest";
 import {
   createDefaultPermissionsDraft,
+  createZeroPermissionsDraft,
+  hasAnyVisibleModule,
   sanitizePermissionsDraft,
-  validateInviteInput,
+  validateRegistrationInput,
+  validateUserProfileInput,
 } from "@/lib/auth/admin-service";
 import { normalizePermissionsMap } from "@/lib/auth/server-context";
 import { AppError } from "@/lib/errors/app-error";
 
-describe("SPEC-01 — Regras de convite, perfis e permissões", () => {
+describe("SPEC-01 — Regras de autocadastro, aprovação, perfis e permissões", () => {
+  it("inicia novos cadastros com zero permissões em todos os módulos", () => {
+    const zero = createZeroPermissionsDraft();
+    expect(hasAnyVisibleModule("usuario", zero)).toBe(false);
+    expect(zero.dashboard.canView).toBe(false);
+    expect(zero.financeiro.canView).toBe(false);
+    expect(zero.configuracoes.canView).toBe(false);
+  });
+
   it("nega financeiro e configurações por padrão para perfil usuario", () => {
     const draft = createDefaultPermissionsDraft("usuario");
     expect(draft.dashboard.canView).toBe(true);
@@ -34,9 +45,9 @@ describe("SPEC-01 — Regras de convite, perfis e permissões", () => {
 
     expect(sanitized.configuracoes.canView).toBe(false);
     expect(sanitized.configuracoes.canEdit).toBe(false);
-    // Se canView = false, ações dependentes também ficam bloqueadas
     expect(sanitized.crm.canCreate).toBe(false);
     expect(sanitized.crm.canEdit).toBe(false);
+    expect(hasAnyVisibleModule("usuario", sanitized)).toBe(false);
   });
 
   it("concede acesso completo somente a administrador na normalização do contexto", () => {
@@ -59,8 +70,8 @@ describe("SPEC-01 — Regras de convite, perfis e permissões", () => {
     expect(userMap.configuracoes.canView).toBe(false);
   });
 
-  it("valida nome, e-mail e telefone brasileiro no convite", () => {
-    const valid = validateInviteInput({
+  it("valida dados cadastrais de perfil (nome, e-mail e telefone brasileiro)", () => {
+    const valid = validateUserProfileInput({
       name: "  Carlos Silva ",
       email: "Carlos@Empresa.COM.br ",
       phone: "(11) 98888-7777",
@@ -70,26 +81,68 @@ describe("SPEC-01 — Regras de convite, perfis e permissões", () => {
     expect(valid.phone).toBe("+5511988887777");
 
     expect(() =>
-      validateInviteInput({
+      validateUserProfileInput({
         name: "A",
         email: "carlos@empresa.com.br",
       }),
     ).toThrow(AppError);
 
     expect(() =>
-      validateInviteInput({
+      validateUserProfileInput({
         name: "Carlos Silva",
         email: "email-invalido",
       }),
     ).toThrow(AppError);
 
     expect(() =>
-      validateInviteInput({
+      validateUserProfileInput({
         name: "Carlos Silva",
         email: "carlos@empresa.com.br",
         phone: "123",
       }),
     ).toThrow(AppError);
   });
-});
 
+  it("exige telefone obrigatório e senha válida com confirmação no autocadastro", () => {
+    const registered = validateRegistrationInput({
+      name: "  Ana Souza ",
+      email: "Ana@Empresa.com.br ",
+      phone: "(34) 99999-1234",
+      password: "SenhaForte123",
+      confirmPassword: "SenhaForte123",
+    });
+    expect(registered.name).toBe("Ana Souza");
+    expect(registered.email).toBe("ana@empresa.com.br");
+    expect(registered.phone).toBe("+5534999991234");
+
+    expect(() =>
+      validateRegistrationInput({
+        name: "Ana Souza",
+        email: "ana@empresa.com.br",
+        phone: "",
+        password: "SenhaForte123",
+        confirmPassword: "SenhaForte123",
+      }),
+    ).toThrow(AppError);
+
+    expect(() =>
+      validateRegistrationInput({
+        name: "Ana Souza",
+        email: "ana@empresa.com.br",
+        phone: "(34) 99999-1234",
+        password: "curta",
+        confirmPassword: "curta",
+      }),
+    ).toThrow(AppError);
+
+    expect(() =>
+      validateRegistrationInput({
+        name: "Ana Souza",
+        email: "ana@empresa.com.br",
+        phone: "(34) 99999-1234",
+        password: "SenhaForte123",
+        confirmPassword: "OutraSenha123",
+      }),
+    ).toThrow(AppError);
+  });
+});

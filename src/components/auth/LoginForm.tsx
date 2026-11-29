@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { formatPhoneBr } from "@/lib/format/br";
+import { DEFAULT_UI_FONT } from "@/lib/appearance/fonts";
 import { GsiLogo } from "@/components/ds/GsiLogo";
 import { StatusPill } from "@/components/ds/StatusStates";
 
@@ -20,6 +23,14 @@ interface ShowcaseSlide {
 }
 
 const SHOWCASE_SLIDES: readonly ShowcaseSlide[] = [
+  {
+    id: "licenca",
+    tag: "Licença & Direitos de Uso",
+    title: "Aplicação Licenciada para Araguari Instalações Elétricas",
+    description:
+      "Plataforma GSI — Gestão Inteligente em operação dedicada, com direitos de uso atribuídos à empresa detentora da logomarca e proteção integral dos dados.",
+    highlightCards: [],
+  },
   {
     id: "insights",
     tag: "Painel Executivo & Comercial",
@@ -64,32 +75,44 @@ const SHOWCASE_SLIDES: readonly ShowcaseSlide[] = [
 
 export function LoginForm({ supabaseConfigured, reason }: LoginFormProps) {
   const router = useRouter();
-  const [mode, setMode] = useState<"login" | "forgot">("login");
+  const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [regName, setRegName] = useState("");
+  const [regEmail, setRegEmail] = useState("");
+  const [regPhone, setRegPhone] = useState("");
+  const [regPassword, setRegPassword] = useState("");
+  const [regConfirmPassword, setRegConfirmPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
+  const [showRegPassword, setShowRegPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
   const [carouselPaused, setCarouselPaused] = useState(false);
-  const [showInviteHint, setShowInviteHint] = useState(false);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(() => {
+    if (reason === "pending") {
+      return "Seu cadastro está aguardando aprovação de um administrador. Assim que liberado, você poderá entrar.";
+    }
     if (reason === "disabled") {
       return "Sua conta foi desativada pelo administrador. Entre em contato com a equipe.";
     }
     if (reason === "expired") {
-      return "Seu link de acesso expirou. Solicite um novo link ou redefina sua senha.";
+      return "Seu link de acesso expirou. Solicite uma nova recuperação de senha.";
     }
     return null;
   });
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   useEffect(() => {
+    document.documentElement.setAttribute("data-font", DEFAULT_UI_FONT);
+  }, []);
+
+  useEffect(() => {
     if (carouselPaused) return;
     const timer = window.setInterval(() => {
       setActiveSlide((prev) => (prev + 1) % SHOWCASE_SLIDES.length);
-    }, 5500);
+    }, 10_500);
     return () => window.clearInterval(timer);
   }, [carouselPaused]);
 
@@ -143,14 +166,101 @@ export function LoginForm({ supabaseConfigured, reason }: LoginFormProps) {
         return;
       }
 
-      if (ctx.status === "invited") {
-        window.location.href = "/auth/accept-invite";
+      if (ctx.status === "pending") {
+        await supabase.auth.signOut();
+        setErrorMsg(
+          "Seu cadastro está aguardando aprovação de um administrador. Assim que liberado, você poderá entrar.",
+        );
         return;
       }
 
-      window.location.href = "/";
+      router.replace("/");
+      router.refresh();
     } catch {
       setErrorMsg("Não foi possível autenticar no momento. Tente novamente.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleRegisterSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    if (!supabaseConfigured) {
+      setErrorMsg(
+        "Configure o arquivo .env.local com as credenciais públicas do Supabase.",
+      );
+      return;
+    }
+
+    const cleanName = regName.trim();
+    const cleanEmail = regEmail.trim().toLowerCase();
+    const cleanPhone = regPhone.trim();
+
+    if (cleanName.length < 2) {
+      setErrorMsg("Informe seu nome completo (mínimo 2 caracteres).");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setErrorMsg("Informe um e-mail válido.");
+      return;
+    }
+    const phoneDigits = cleanPhone.replace(/\D/g, "");
+    if (phoneDigits.length < 10 || phoneDigits.length > 13) {
+      setErrorMsg("Informe um telefone (WhatsApp) válido com DDD.");
+      return;
+    }
+    if (regPassword.length < 8) {
+      setErrorMsg("A senha deve ter pelo menos 8 caracteres.");
+      return;
+    }
+    if (regPassword !== regConfirmPassword) {
+      setErrorMsg("As senhas informadas não coincidem.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: cleanName,
+          email: cleanEmail,
+          phone: cleanPhone,
+          password: regPassword,
+          confirmPassword: regConfirmPassword,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string | { message?: string };
+      };
+
+      if (!res.ok || !data.ok) {
+        const msg =
+          typeof data.error === "string"
+            ? data.error
+            : data.error?.message ?? "Não foi possível concluir o cadastro.";
+        setErrorMsg(msg);
+        return;
+      }
+
+      setEmail(cleanEmail);
+      setPassword("");
+      setRegName("");
+      setRegEmail("");
+      setRegPhone("");
+      setRegPassword("");
+      setRegConfirmPassword("");
+      setMode("login");
+      setSuccessMsg(
+        "Cadastro realizado com sucesso! Aguarde a aprovação de um administrador para acessar o sistema.",
+      );
+    } catch {
+      setErrorMsg("Erro de comunicação ao realizar cadastro. Tente novamente.");
     } finally {
       setLoading(false);
     }
@@ -194,6 +304,11 @@ export function LoginForm({ supabaseConfigured, reason }: LoginFormProps) {
   const currentSlide = SHOWCASE_SLIDES[activeSlide] ?? SHOWCASE_SLIDES[0];
   const isHighlighted = (cardId: string) =>
     currentSlide.highlightCards.includes(cardId);
+  const selectSlideById = (slideId: string) => {
+    const idx = SHOWCASE_SLIDES.findIndex((slide) => slide.id === slideId);
+    setCarouselPaused(true);
+    setActiveSlide(idx >= 0 ? idx : 0);
+  };
 
   return (
     <div className="auth-split">
@@ -208,12 +323,16 @@ export function LoginForm({ supabaseConfigured, reason }: LoginFormProps) {
               <h1>
                 {mode === "login"
                   ? "Bem-vindo de volta"
-                  : "Recuperar acesso ao GSI"}
+                  : mode === "register"
+                    ? "Criar cadastro no GSI"
+                    : "Recuperar acesso ao GSI"}
               </h1>
               <p className="auth-split__sub">
                 {mode === "login"
                   ? "Insira seu e-mail e senha corporativos para continuar."
-                  : "Informe seu e-mail cadastrado para receber o link seguro de redefinição."}
+                  : mode === "register"
+                    ? "Preencha seus dados abaixo. Após o cadastro, um administrador liberará seu acesso."
+                    : "Informe seu e-mail cadastrado para receber o link seguro de redefinição."}
               </p>
             </div>
 
@@ -246,7 +365,7 @@ export function LoginForm({ supabaseConfigured, reason }: LoginFormProps) {
                 <label className="field">
                   <span>E-mail</span>
                   <input
-                    className="input auth-split__input"
+                    className="input"
                     type="email"
                     autoComplete="email"
                     placeholder="Digite seu endereço de e-mail"
@@ -261,7 +380,7 @@ export function LoginForm({ supabaseConfigured, reason }: LoginFormProps) {
                   <span>Senha</span>
                   <div className="inwrap inwrap--end">
                     <input
-                      className="input auth-split__input"
+                      className="input"
                       type={showPassword ? "text" : "password"}
                       autoComplete="current-password"
                       placeholder="Digite sua senha"
@@ -269,7 +388,6 @@ export function LoginForm({ supabaseConfigured, reason }: LoginFormProps) {
                       onChange={(e) => setPassword(e.target.value)}
                       disabled={loading}
                       required
-                      style={{ paddingLeft: 13 }}
                     />
                     <button
                       type="button"
@@ -328,6 +446,115 @@ export function LoginForm({ supabaseConfigured, reason }: LoginFormProps) {
                   {loading ? "Autenticando..." : "Entrar"}
                 </button>
               </form>
+            ) : mode === "register" ? (
+              <form
+                onSubmit={handleRegisterSubmit}
+                noValidate
+                className="auth-split__form"
+              >
+                <label className="field">
+                  <span>Nome completo</span>
+                  <input
+                    className="input"
+                    type="text"
+                    autoComplete="name"
+                    placeholder="Ex.: Maria Oliveira"
+                    value={regName}
+                    onChange={(e) => setRegName(e.target.value)}
+                    disabled={loading}
+                    required
+                  />
+                </label>
+
+                <label className="field">
+                  <span>E-mail</span>
+                  <input
+                    className="input"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="Digite seu endereço de e-mail"
+                    value={regEmail}
+                    onChange={(e) => setRegEmail(e.target.value)}
+                    disabled={loading}
+                    required
+                  />
+                </label>
+
+                <label className="field">
+                  <span>Telefone (WhatsApp)</span>
+                  <input
+                    className="input"
+                    type="tel"
+                    autoComplete="tel"
+                    placeholder="(11) 99999-9999"
+                    value={regPhone}
+                    onChange={(e) => setRegPhone(formatPhoneBr(e.target.value))}
+                    disabled={loading}
+                    required
+                  />
+                </label>
+
+                <label className="field">
+                  <span>Senha</span>
+                  <div className="inwrap inwrap--end">
+                    <input
+                      className="input"
+                      type={showRegPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      placeholder="Mínimo 8 caracteres"
+                      value={regPassword}
+                      onChange={(e) => setRegPassword(e.target.value)}
+                      disabled={loading}
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="inwrap__toggle"
+                      aria-label={
+                        showRegPassword ? "Ocultar senha" : "Mostrar senha"
+                      }
+                      aria-pressed={showRegPassword}
+                      onClick={() => setShowRegPassword((prev) => !prev)}
+                    >
+                      {showRegPassword ? (
+                        <svg className="ico ico--sm" viewBox="0 0 24 24">
+                          <path d="M3 3l18 18" />
+                          <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+                          <path d="M9.9 5.1A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-4.1 5" />
+                          <path d="M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6" />
+                        </svg>
+                      ) : (
+                        <svg className="ico ico--sm" viewBox="0 0 24 24">
+                          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                          <circle cx="12" cy="12" r="3" />
+                        </svg>
+                      )}
+                    </button>
+                  </div>
+                </label>
+
+                <label className="field">
+                  <span>Confirmar senha</span>
+                  <input
+                    className="input"
+                    type={showRegPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    placeholder="Repita a senha"
+                    value={regConfirmPassword}
+                    onChange={(e) => setRegConfirmPassword(e.target.value)}
+                    disabled={loading}
+                    required
+                  />
+                </label>
+
+                <button
+                  type="submit"
+                  className="btn btn--primary btn--block auth-split__submit"
+                  disabled={loading}
+                >
+                  {loading ? "Cadastrando..." : "Criar cadastro"}
+                </button>
+              </form>
             ) : (
               <form
                 onSubmit={handleForgotSubmit}
@@ -337,7 +564,7 @@ export function LoginForm({ supabaseConfigured, reason }: LoginFormProps) {
                 <label className="field">
                   <span>E-mail cadastrado</span>
                   <input
-                    className="input auth-split__input"
+                    className="input"
                     type="email"
                     autoComplete="email"
                     placeholder="Digite seu endereço de e-mail"
@@ -370,24 +597,34 @@ export function LoginForm({ supabaseConfigured, reason }: LoginFormProps) {
               </form>
             )}
 
-            <p className="auth-split__register">
-              Ainda não possui credencial?{" "}
-              <button
-                type="button"
-                onClick={() => setShowInviteHint((prev) => !prev)}
-                aria-expanded={showInviteHint}
-              >
-                Solicitar convite
-              </button>
-            </p>
-
-            {showInviteHint ? (
-              <div className="auth-split__hint" role="note">
-                O acesso ao GSI é provisionado exclusivamente por convite do{" "}
-                <b>Administrador</b> em{" "}
-                <code>Configurações → Usuários → Novo usuário</code>, com
-                permissões granulares por módulo.
-              </div>
+            {mode === "login" ? (
+              <p className="auth-split__register">
+                Ainda não possui conta?{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setErrorMsg(null);
+                    setSuccessMsg(null);
+                    setMode("register");
+                  }}
+                >
+                  Criar cadastro
+                </button>
+              </p>
+            ) : mode === "register" ? (
+              <p className="auth-split__register">
+                Já possui uma conta?{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setErrorMsg(null);
+                    setSuccessMsg(null);
+                    setMode("login");
+                  }}
+                >
+                  Voltar para o login
+                </button>
+              </p>
             ) : null}
           </div>
         </div>
@@ -397,20 +634,14 @@ export function LoginForm({ supabaseConfigured, reason }: LoginFormProps) {
           <div className="auth-split__links">
             <button
               type="button"
-              onClick={() => {
-                setCarouselPaused(true);
-                setActiveSlide(0);
-              }}
+              onClick={() => selectSlideById("insights")}
             >
               Segurança RLS
             </button>
             <span aria-hidden="true">•</span>
             <button
               type="button"
-              onClick={() => {
-                setCarouselPaused(true);
-                setActiveSlide(4);
-              }}
+              onClick={() => selectSlideById("licenca")}
             >
               Termos & Governança
             </button>
@@ -428,18 +659,86 @@ export function LoginForm({ supabaseConfigured, reason }: LoginFormProps) {
         <div className="auth-showcase__glow auth-showcase__glow--top" aria-hidden="true" />
         <div className="auth-showcase__glow auth-showcase__glow--bottom" aria-hidden="true" />
 
-        {/* Mosaico Bento de Gráficos Baseados no Dashboard Interno */}
-        <div className="auth-bento">
+        {/* Tela 1: Identidade da Empresa Titular, Sistema e Direitos de Uso | Telas 2-6: Mosaico Bento */}
+        {currentSlide.id === "licenca" ? (
+          <section
+            className="auth-license"
+            aria-label="Licenciamento e informações institucionais do sistema"
+          >
+            <div className="auth-license__top">
+              <span className="auth-license__badge">
+                <i aria-hidden="true" />
+                Licença corporativa ativa
+              </span>
+              <span className="auth-license__version">
+                GSI v1.0 · Nuvem & RLS
+              </span>
+            </div>
+
+            <div className="auth-license__hero">
+              <div className="auth-license__logo-ring">
+                <Image
+                  src="/brand/logo_ari_instal_eletrica.png"
+                  alt="Logomarca Araguari Instalações Elétricas"
+                  width={180}
+                  height={180}
+                  priority
+                  className="auth-license__logo-img"
+                />
+              </div>
+
+              <div className="auth-license__identity">
+                <span className="auth-license__kicker">
+                  Empresa detentora dos direitos de uso
+                </span>
+                <h3>Araguari Instalações Elétricas</h3>
+                <p>
+                  Ambiente oficial do sistema <b>GSI — Gestão Inteligente</b>{" "}
+                  dedicado à gestão comercial, operacional e financeira.
+                </p>
+              </div>
+            </div>
+
+            <div className="auth-license__rights">
+              <strong>Direitos de Uso & Titularidade:</strong> A{" "}
+              <strong>Araguari Instalações Elétricas</strong>, detentora da
+              logomarca acima exibida, possui os direitos de uso desta
+              aplicação em ambiente corporativo exclusivo, com acesso restrito a
+              usuários autorizados e governança por perfil.
+            </div>
+
+            <div className="auth-license__specs">
+              <div className="auth-license__spec">
+                <span>Sistema</span>
+                <b>GSI — Gestão Inteligente</b>
+                <small>Plataforma integrada de gestão empresarial e obras</small>
+              </div>
+              <div className="auth-license__spec">
+                <span>Módulos Integrados</span>
+                <b>Comercial, Operação & Caixa</b>
+                <small>CRM, Catálogo, Orçamentos, Agenda, Notas, Lembretes e Financeiro</small>
+              </div>
+              <div className="auth-license__spec">
+                <span>Segurança & Dados</span>
+                <b>PostgreSQL com RLS Ativo</b>
+                <small>Isolamento por organização e permissões granulares (RBAC)</small>
+              </div>
+              <div className="auth-license__spec">
+                <span>Automação & Notificações</span>
+                <b>Rotinas & WhatsApp Integrados</b>
+                <small>Resumo diário às 07:00, envio de propostas e alertas financeiros</small>
+              </div>
+            </div>
+          </section>
+        ) : (
+          <div className="auth-bento">
           {/* Coluna Bento Esquerda */}
           <div className="auth-bento__col">
             {/* Card 1: Fluxo de Caixa / Contas a Receber */}
             <article
               className="auth-widget"
               data-active={isHighlighted("revenue")}
-              onClick={() => {
-                setCarouselPaused(true);
-                setActiveSlide(0);
-              }}
+              onClick={() => selectSlideById("insights")}
             >
               <header className="auth-widget__head">
                 <span>Contas a Receber & Fluxo</span>
@@ -480,10 +779,7 @@ export function LoginForm({ supabaseConfigured, reason }: LoginFormProps) {
             <article
               className="auth-widget auth-widget--tall"
               data-active={isHighlighted("closed-won")}
-              onClick={() => {
-                setCarouselPaused(true);
-                setActiveSlide(0);
-              }}
+              onClick={() => selectSlideById("insights")}
             >
               <header className="auth-widget__head">
                 <span>Evolução Comercial por Período</span>
@@ -548,10 +844,7 @@ export function LoginForm({ supabaseConfigured, reason }: LoginFormProps) {
             <article
               className="auth-widget"
               data-active={isHighlighted("agenda-rate")}
-              onClick={() => {
-                setCarouselPaused(true);
-                setActiveSlide(1);
-              }}
+              onClick={() => selectSlideById("agenda")}
             >
               <header className="auth-widget__head">
                 <span>Agenda Técnica & Lembretes 07:00</span>
@@ -584,10 +877,7 @@ export function LoginForm({ supabaseConfigured, reason }: LoginFormProps) {
             <article
               className="auth-widget"
               data-active={isHighlighted("targets")}
-              onClick={() => {
-                setCarouselPaused(true);
-                setActiveSlide(2);
-              }}
+              onClick={() => selectSlideById("clientes")}
             >
               <header className="auth-widget__head">
                 <span>Clientes Ativos & Metas</span>
@@ -644,10 +934,7 @@ export function LoginForm({ supabaseConfigured, reason }: LoginFormProps) {
             <article
               className="auth-widget auth-widget--tall"
               data-active={isHighlighted("segmentation")}
-              onClick={() => {
-                setCarouselPaused(true);
-                setActiveSlide(2);
-              }}
+              onClick={() => selectSlideById("clientes")}
             >
               <header className="auth-widget__head">
                 <span>Situação dos Orçamentos</span>
@@ -745,10 +1032,7 @@ export function LoginForm({ supabaseConfigured, reason }: LoginFormProps) {
             <article
               className="auth-widget"
               data-active={isHighlighted("conversion")}
-              onClick={() => {
-                setCarouselPaused(true);
-                setActiveSlide(3);
-              }}
+              onClick={() => selectSlideById("notas")}
             >
               <header className="auth-widget__head">
                 <span>Pedidos em Obra & Bloco de Notas</span>
@@ -779,6 +1063,7 @@ export function LoginForm({ supabaseConfigured, reason }: LoginFormProps) {
             </article>
           </div>
         </div>
+        )}
 
         {/* Carrossel Inferior de Insights sobre os Módulos do Projeto */}
         <div className="auth-carousel" aria-live="polite">

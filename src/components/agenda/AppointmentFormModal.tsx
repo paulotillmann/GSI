@@ -711,8 +711,8 @@ function AppointmentFormDialogContent({
                                 {member.hasPhone
                                   ? "WhatsApp cadastrado"
                                   : "Sem telefone no perfil"}
-                                {member.status === "invited"
-                                  ? " · Convite pendente"
+                                {member.status === "pending"
+                                  ? " · Aguardando aprovação"
                                   : ""}
                               </span>
                             </span>

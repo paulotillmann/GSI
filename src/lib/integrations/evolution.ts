@@ -27,6 +27,46 @@ export interface EvolutionTestResult {
   testedAt: string;
 }
 
+export const EVOLUTION_TEST_MESSAGE_MAX_LENGTH = 2000;
+
+export interface EvolutionTestMessageRecipientResult {
+  authorizationId: string;
+  userId: string;
+  userName: string;
+  label: string;
+  phoneMasked: string;
+  ok: boolean;
+  externalMessageId: string | null;
+  error: string | null;
+  httpStatus: number | null;
+}
+
+export interface EvolutionTestMessageSummary {
+  instanceName: string;
+  total: number;
+  sent: number;
+  failed: number;
+  testedAt: string;
+  results: EvolutionTestMessageRecipientResult[];
+}
+
+export function validateEvolutionTestMessageInput(rawMessage: unknown): string {
+  const trimmed = String(rawMessage ?? "").trim();
+  if (!trimmed) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "Digite a mensagem de teste antes de disparar.",
+    );
+  }
+  if (trimmed.length > EVOLUTION_TEST_MESSAGE_MAX_LENGTH) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      `A mensagem de teste deve ter no máximo ${EVOLUTION_TEST_MESSAGE_MAX_LENGTH} caracteres.`,
+    );
+  }
+  return trimmed;
+}
+
 export function normalizeEvolutionBaseUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim();
   if (!trimmed) {

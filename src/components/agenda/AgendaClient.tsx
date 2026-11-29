@@ -609,44 +609,6 @@ export function AgendaClient({
         </div>
       </div>
 
-      <section className="kpis" aria-label="Resumo do período da agenda">
-        <div className="kpi kpi--1">
-          <div className="kpi__label">Compromissos no período</div>
-          <div className="kpi__value">{data.summary.total}</div>
-          <div className="kpi__foot">
-            <small>{scope === "team" ? "Equipe completa" : "Minha agenda"}</small>
-          </div>
-        </div>
-        <div className="kpi kpi--2">
-          <div className="kpi__label">Agendados</div>
-          <div className="kpi__value">{data.summary.scheduled}</div>
-          <div className="kpi__foot">
-            <small>Em aberto no período</small>
-          </div>
-        </div>
-        <div className="kpi kpi--3">
-          <div className="kpi__label">Concluídos</div>
-          <div className="kpi__value">{data.summary.completed}</div>
-          <div className="kpi__foot">
-            <small>Visitas/atividades finalizadas</small>
-          </div>
-        </div>
-        <div className="kpi kpi--4">
-          <div className="kpi__label">Avisos WhatsApp (Outbox)</div>
-          <div className="kpi__value">
-            {data.summary.pendingNotices}
-            <span className="kpi__unit"> na fila</span>
-          </div>
-          <div className="kpi__foot">
-            <small>
-              {data.summary.noPhoneNotices > 0
-                ? `${data.summary.noPhoneNotices} sem telefone no perfil`
-                : "Fila idempotente (SPEC-08)"}
-            </small>
-          </div>
-        </div>
-      </section>
-
       <section className="card">
         <div className="cal-bar">
           <div className="cal-bar__nav">

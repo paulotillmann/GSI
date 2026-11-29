@@ -926,51 +926,6 @@ export function LembretesClient({
         </div>
       </div>
 
-      {/* KPIs */}
-      <div className="kpis kpis--scroll" aria-label="Resumo de lembretes">
-        <article className="kpi" data-tile="1">
-          <div className="kpi__head">
-            <span className="kpi__label">Pendentes</span>
-          </div>
-          <div className="kpi__value">{data.counts.pending}</div>
-          <div className="kpi__foot">
-            <span className="kpi__comp">Seus lembretes ativos</span>
-          </div>
-        </article>
-
-        <article className="kpi" data-tile="2">
-          <div className="kpi__head">
-            <span className="kpi__label">Atrasados</span>
-          </div>
-          <div className="kpi__value">{data.counts.overdue}</div>
-          <div className="kpi__foot">
-            <span className="kpi__comp">Vencidos antes de agora</span>
-          </div>
-        </article>
-
-        <article className="kpi" data-tile="3">
-          <div className="kpi__head">
-            <span className="kpi__label">Para Hoje</span>
-          </div>
-          <div className="kpi__value">{data.counts.today}</div>
-          <div className="kpi__foot">
-            <span className="kpi__comp">Fuso America/Sao_Paulo</span>
-          </div>
-        </article>
-
-        <article className="kpi" data-tile="4">
-          <div className="kpi__head">
-            <span className="kpi__label">Concluídos</span>
-          </div>
-          <div className="kpi__value">{data.counts.done}</div>
-          <div className="kpi__foot">
-            <span className="kpi__comp">
-              {data.counts.cancelled} cancelado(s)
-            </span>
-          </div>
-        </article>
-      </div>
-
       {/* Abas */}
       <div className="tabs" role="tablist" style={{ marginBottom: 16 }}>
         <button

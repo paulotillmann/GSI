@@ -12,7 +12,16 @@ import {
   isNavItemActive,
   resolveRouteNavigationMeta,
 } from "../src/lib/navigation/modules";
-import { MockDashboardService } from "../src/lib/dashboard/service";
+import {
+  MockDashboardService,
+  SupabaseDashboardService,
+  dashboardService,
+} from "../src/lib/dashboard/service";
+import {
+  buildRealDashboardSnapshot,
+  buildTopbarNotifications,
+} from "../src/lib/dashboard/projection";
+import { DASHBOARD_LIVE_NOTICE } from "../src/lib/dashboard/types";
 import { DASHBOARD_DEMO_NOTICE } from "../src/mocks/dashboard.fixtures";
 import { formatCurrencyBrl } from "../src/lib/format/br";
 
@@ -50,11 +59,11 @@ describe("SPEC-02 Navegação e permissões", () => {
     expect(GSI_NAV_ITEMS).toHaveLength(9);
     expect(items.map((item) => item.label)).toEqual([
       "Dashboard",
-      "Agenda",
       "Clientes",
-      "Orçamentos e Pedidos",
       "Produtos e Serviços",
+      "Orçamentos e Pedidos",
       "Bloco de Notas",
+      "Agenda",
       "Lembretes",
       "Financeiro",
       "Configurações",
@@ -70,7 +79,7 @@ describe("SPEC-02 Navegação e permissões", () => {
       configuracoes: true, // Admin-only override deve bloquear mesmo se true no objeto
     });
     const keys = getAuthorizedNavItems(userCtx).map((item) => item.moduleKey);
-    expect(keys).toEqual(["dashboard", "agenda", "crm"]);
+    expect(keys).toEqual(["dashboard", "crm", "agenda"]);
     expect(keys).not.toContain("financeiro");
     expect(keys).not.toContain("configuracoes");
   });
@@ -119,47 +128,240 @@ describe("SPEC-02 Navegação e permissões", () => {
   });
 });
 
-describe("SPEC-02 Dashboard demonstrativo (MockDashboardService)", () => {
-  it("sinaliza explicitamente Dados demonstrativos e entrega 5 KPIs ao administrador", async () => {
+describe("SPEC-15 Dashboard em produção (SupabaseDashboardService — zero fixtures)", () => {
+  it("usa SupabaseDashboardService como provider padrão de produção", () => {
+    expect(dashboardService).toBeInstanceOf(SupabaseDashboardService);
+  });
+
+  it("retorna zeros e estados vazios honestos quando banco está vazio (nunca injeta fixtures)", () => {
+    const adminCtx = buildContext("administrador");
+    const snapshot = buildRealDashboardSnapshot(
+      adminCtx,
+      {
+        clients: [],
+        quotes: [],
+        orders: [],
+        installments: [],
+        cashMovements: [],
+        appointments: [],
+        reminders: [],
+      },
+      new Date("2026-11-26T15:00:00-03:00"),
+    );
+
+    expect(snapshot.isDemo).toBe(false);
+    expect(snapshot.notice).toBe(DASHBOARD_LIVE_NOTICE);
+    expect(snapshot.kpis.map((k) => [k.id, k.value])).toEqual([
+      ["clientes", 0],
+      ["orcamentos_abertos", 0],
+      ["pedidos_execucao", 0],
+      ["contas_pagar", 0],
+      ["contas_receber", 0],
+    ]);
+    expect(snapshot.quoteStatus?.totalCount).toBe(0);
+    expect(snapshot.quoteStatus?.approvalRatePct).toBe(0);
+    expect(snapshot.cashflow?.totalInflow).toBe(0);
+    expect(snapshot.cashflow?.totalOutflow).toBe(0);
+    expect(snapshot.cashflow?.netBalance).toBe(0);
+    expect(snapshot.appointments).toEqual([]);
+    expect(snapshot.reminders).toEqual([]);
+    expect(snapshot.notifications).toEqual([]);
+  });
+
+  it("calcula indicadores reais (incluindo baixas parciais e caixa realizado) respeitando permissões", () => {
+    const adminCtx = buildContext("administrador");
+    const now = new Date("2026-11-26T10:00:00-03:00");
+    const snapshot = buildRealDashboardSnapshot(
+      adminCtx,
+      {
+        clients: [
+          { id: "c1", is_active: true, created_at: "2026-11-05T12:00:00-03:00" },
+          { id: "c2", is_active: true, created_at: "2026-10-01T12:00:00-03:00" },
+          { id: "c3", is_active: false, created_at: "2026-11-10T12:00:00-03:00" },
+        ],
+        quotes: [
+          { id: "q1", status: "aprovado", total: "5000.00", created_at: "2026-11-10T12:00:00-03:00" },
+          { id: "q2", status: "enviado", total: "2500.50", created_at: "2026-11-20T12:00:00-03:00" },
+        ],
+        orders: [
+          { id: "o1", status: "em_execucao", total: "5000.00", created_at: "2026-11-12T12:00:00-03:00" },
+        ],
+        installments: [
+          {
+            id: "i1",
+            direction: "payable",
+            amount: "1000.00",
+            settled_amount: "400.00",
+            due_date: "2026-11-25",
+            status: "parcial",
+          },
+          {
+            id: "i2",
+            direction: "receivable",
+            amount: "3000.00",
+            settled_amount: "1000.00",
+            due_date: "2026-11-26",
+            status: "parcial",
+          },
+        ],
+        cashMovements: [
+          {
+            id: "m1",
+            movement_type: "receita",
+            amount: "1000.00",
+            status: "realizado",
+            effective_at: "2026-11-20T12:00:00-03:00",
+          },
+          {
+            id: "m2",
+            movement_type: "despesa",
+            amount: "400.00",
+            status: "realizado",
+            effective_at: "2026-11-21T12:00:00-03:00",
+          },
+          {
+            id: "m3",
+            movement_type: "despesa",
+            amount: "9999.00",
+            status: "cancelado",
+            effective_at: "2026-11-22T12:00:00-03:00",
+          },
+        ],
+        appointments: [
+          {
+            id: "a1",
+            title: "Vistoria QGBT",
+            kind: "visita_tecnica",
+            status: "scheduled",
+            starts_at: "2026-11-26T14:00:00-03:00",
+            ends_at: "2026-11-26T15:30:00-03:00",
+            clientName: "Cliente Real Ltda",
+            technicianNames: ["Técnico Carlos"],
+          },
+        ],
+        reminders: [
+          {
+            id: "r1",
+            title: "Ligar para aprovação",
+            description: "Confirmar disjuntores",
+            due_at: "2026-11-26T16:00:00-03:00",
+            status: "pending",
+            origin: "whatsapp_agent",
+            source_type: "agent_whatsapp",
+            clientName: "Cliente Real Ltda",
+          },
+        ],
+      },
+      now,
+    );
+
+    expect(snapshot.isDemo).toBe(false);
+    expect(snapshot.kpis.find((k) => k.id === "clientes")?.value).toBe(2);
+    expect(snapshot.kpis.find((k) => k.id === "orcamentos_abertos")?.value).toBe(1);
+    expect(snapshot.kpis.find((k) => k.id === "pedidos_execucao")?.value).toBe(1);
+    expect(snapshot.kpis.find((k) => k.id === "contas_pagar")?.value).toBe(600);
+    expect(snapshot.kpis.find((k) => k.id === "contas_receber")?.value).toBe(2000);
+    expect(snapshot.quoteStatus?.approvalRatePct).toBe(50);
+    expect(snapshot.cashflow?.totalInflow).toBe(1000);
+    expect(snapshot.cashflow?.totalOutflow).toBe(400);
+    expect(snapshot.cashflow?.netBalance).toBe(600);
+    expect(snapshot.appointments).toHaveLength(1);
+    expect(snapshot.reminders).toHaveLength(1);
+    expect(snapshot.reminders[0].sourceLabel).toBe("WhatsApp");
+    expect(snapshot.notifications.length).toBeGreaterThan(0);
+  });
+
+  it("bloqueia KPIs, gráficos e notificações de módulos sem permissão", () => {
+    const restrictedCtx = buildContext("usuario", {
+      dashboard: true,
+      crm: true,
+      orcamentos: false,
+      agenda: false,
+      lembretes: false,
+      financeiro: false,
+    });
+
+    const snapshot = buildRealDashboardSnapshot(
+      restrictedCtx,
+      {
+        clients: [{ id: "c1", is_active: true, created_at: "2026-11-05T12:00:00-03:00" }],
+        quotes: [{ id: "q1", status: "aprovado", total: "5000.00", created_at: "2026-11-10T12:00:00-03:00" }],
+        orders: [{ id: "o1", status: "em_execucao", total: "5000.00", created_at: "2026-11-12T12:00:00-03:00" }],
+        installments: [
+          {
+            id: "i1",
+            direction: "payable",
+            amount: "1000.00",
+            settled_amount: "0",
+            due_date: "2026-11-26",
+            status: "aberto",
+          },
+        ],
+        cashMovements: [
+          {
+            id: "m1",
+            movement_type: "receita",
+            amount: "1000.00",
+            status: "realizado",
+            effective_at: "2026-11-20T12:00:00-03:00",
+          },
+        ],
+        appointments: [
+          {
+            id: "a1",
+            title: "Visita privada",
+            kind: "visita_tecnica",
+            status: "scheduled",
+            starts_at: "2026-11-26T14:00:00-03:00",
+            ends_at: "2026-11-26T15:00:00-03:00",
+            clientName: "Cliente",
+            technicianNames: [],
+          },
+        ],
+        reminders: [
+          {
+            id: "r1",
+            title: "Lembrete privado",
+            description: null,
+            due_at: "2026-11-26T16:00:00-03:00",
+            status: "pending",
+            origin: "web",
+            source_type: "manual",
+          },
+        ],
+      },
+      new Date("2026-11-26T10:00:00-03:00"),
+    );
+
+    expect(snapshot.kpis.map((k) => k.id)).toEqual(["clientes"]);
+    expect(snapshot.commercialSeries).toBeNull();
+    expect(snapshot.quoteStatus).toBeNull();
+    expect(snapshot.cashflow).toBeNull();
+    expect(snapshot.appointments).toEqual([]);
+    expect(snapshot.reminders).toEqual([]);
+    expect(
+      buildTopbarNotifications({
+        ctx: restrictedCtx,
+        appointments: [],
+        reminders: [],
+        installments: [],
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("SPEC-02 MockDashboardService (contrato legado isolado)", () => {
+  it("sinaliza explicitamente Dados demonstrativos quando instanciado em teste isolado", async () => {
     const service = new MockDashboardService();
     const snapshot = await service.getSnapshot(buildContext("administrador"));
 
     expect(snapshot.isDemo).toBe(true);
     expect(snapshot.notice).toBe(DASHBOARD_DEMO_NOTICE);
     expect(snapshot.canViewFinance).toBe(true);
-    expect(snapshot.kpis.map((k) => k.id)).toEqual([
-      "clientes",
-      "orcamentos_abertos",
-      "pedidos_execucao",
-      "contas_pagar",
-      "contas_receber",
-    ]);
-    expect(snapshot.commercialSeries["6m"].length).toBeGreaterThan(0);
-    expect(snapshot.commercialSeries["6s"].length).toBeGreaterThan(0);
-    expect(snapshot.quoteStatus.breakdown.length).toBe(4);
-    expect(snapshot.cashflow?.series.length).toBeGreaterThan(0);
-    expect(snapshot.appointments.length).toBeGreaterThan(0);
-    expect(snapshot.reminders.length).toBeGreaterThan(0);
     for (const kpi of snapshot.kpis) {
       if (kpi.valueType === "currency") {
         expect(formatCurrencyBrl(kpi.value)).toContain("R$");
       }
     }
   });
-
-  it("omite cards e série financeira quando usuário não tem permissão Financeiro", async () => {
-    const service = new MockDashboardService();
-    const snapshot = await service.getSnapshot(
-      buildContext("usuario", { dashboard: true, financeiro: false }),
-    );
-
-    expect(snapshot.canViewFinance).toBe(false);
-    expect(snapshot.cashflow).toBeNull();
-    expect(snapshot.kpis.map((k) => k.id)).toEqual([
-      "clientes",
-      "orcamentos_abertos",
-      "pedidos_execucao",
-    ]);
-  });
 });
-

@@ -10,9 +10,11 @@ import {
   type UserRole,
   type UserStatus,
 } from "@/lib/auth/guards";
+import { normalizeUiFont, type UiFontId } from "@/lib/appearance/fonts";
 
 export interface ServerSessionContext extends AuthContext {
   organizationName: string;
+  organizationFont?: UiFontId;
   name: string;
   email: string;
   phone: string | null;
@@ -106,12 +108,13 @@ export const getServerSessionContext = cache(
         ? "active"
         : raw.status === "disabled"
           ? "disabled"
-          : "invited";
+          : "pending";
 
     return {
       userId: String(raw.userId ?? claims.sub),
       organizationId: String(raw.organizationId ?? ""),
       organizationName: String(raw.organizationName ?? "GSI"),
+      organizationFont: normalizeUiFont(raw.organizationFont),
       name: String(raw.name ?? ""),
       email: String(
         raw.email ?? (typeof claims.email === "string" ? claims.email : ""),
@@ -128,15 +131,15 @@ export const getServerSessionContext = cache(
 );
 
 /**
- * Exige usuário ativo na página; redireciona para /login ou /auth/accept-invite quando aplicável.
+ * Exige usuário ativo na página; redireciona para /login quando pendente ou desativado.
  */
 export async function requireActiveSessionPage(): Promise<ServerSessionContext> {
   const ctx = await getServerSessionContext();
   if (!ctx) {
     redirect("/login");
   }
-  if (ctx.status === "invited") {
-    redirect("/auth/accept-invite");
+  if (ctx.status === "pending") {
+    redirect("/login?reason=pending");
   }
   if (ctx.status === "disabled") {
     redirect("/login?reason=disabled");

@@ -20,7 +20,7 @@ export const GSI_MODULES = [
 
 export type ModuleKey = (typeof GSI_MODULES)[number];
 export type UserRole = "administrador" | "usuario";
-export type UserStatus = "active" | "invited" | "disabled";
+export type UserStatus = "active" | "pending" | "disabled";
 export type PermissionAction = "view" | "create" | "edit" | "delete";
 
 export interface ModulePermission {

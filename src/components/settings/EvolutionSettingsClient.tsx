@@ -13,6 +13,7 @@ import type {
   WhatsappAuthorizationView,
 } from "@/lib/whatsapp-agent/types";
 import { EmptyState } from "@/components/ds/StatusStates";
+import { EvolutionTestMessageModal } from "@/components/settings/EvolutionTestMessageModal";
 
 interface EvolutionSettingsClientProps {
   initialConfig: EvolutionConfigView;
@@ -77,6 +78,7 @@ export function EvolutionSettingsClient({
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [syncingWebhook, setSyncingWebhook] = useState(false);
+  const [testMessageModalOpen, setTestMessageModalOpen] = useState(false);
   const [feedback, setFeedback] = useState<{
     kind: "good" | "bad" | "warn";
     text: string;
@@ -157,6 +159,18 @@ export function EvolutionSettingsClient({
       void loadLogs();
     }
   }
+
+  function handleOpenTestMessageModal() {
+    setTestMessageModalOpen(true);
+    void loadAuthorizations();
+  }
+
+  const hasUnsavedConnectionChanges =
+    baseUrl.trim() !== config.baseUrl ||
+    instanceName.trim() !== config.instanceName ||
+    apiVersion !== config.apiVersion ||
+    isActive !== config.isActive ||
+    Boolean(apiKey.trim());
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -807,6 +821,14 @@ export function EvolutionSettingsClient({
               <button
                 type="button"
                 className="btn btn--ghost"
+                onClick={handleOpenTestMessageModal}
+                disabled={testing || saving}
+              >
+                Testar envio
+              </button>
+              <button
+                type="button"
+                className="btn btn--ghost"
                 onClick={handleTestConnection}
                 disabled={testing || saving}
               >
@@ -990,7 +1012,9 @@ export function EvolutionSettingsClient({
                               {!item.receivesFinancialAlerts
                                 ? "Desativado"
                                 : item.userStatus !== "active"
-                                  ? "Convite pendente"
+                                  ? item.userStatus === "pending"
+                                    ? "Aguardando aprovação"
+                                    : "Usuário inativo"
                                   : !item.hasFinanceiroView
                                     ? "Sem acesso Financeiro"
                                     : item.isActive
@@ -1228,6 +1252,21 @@ export function EvolutionSettingsClient({
             )}
           </section>
         </div>
+      ) : null}
+
+      {testMessageModalOpen ? (
+        <EvolutionTestMessageModal
+          config={config}
+          hasUnsavedConnectionChanges={hasUnsavedConnectionChanges}
+          authorizations={authorizations}
+          loadingAuthorizations={loadingAuths}
+          onClose={() => setTestMessageModalOpen(false)}
+          onDispatched={() => {
+            if (webhookLogs.length > 0 || outboxItems.length > 0) {
+              void loadLogs();
+            }
+          }}
+        />
       ) : null}
     </>
   );

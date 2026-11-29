@@ -12,6 +12,10 @@ const SETTINGS_TABS = [
     href: "/configuracoes/whatsapp",
     label: "WhatsApp (Evolution)",
   },
+  {
+    href: "/configuracoes/aparencia",
+    label: "Aparência",
+  },
 ] as const;
 
 export function SettingsTabs() {

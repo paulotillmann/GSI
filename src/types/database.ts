@@ -18,6 +18,7 @@ export interface Database {
           id: string;
           name: string;
           timezone: string;
+          ui_font: "urbanist" | "inter" | "plus-jakarta-sans" | "dm-sans";
           created_at: string;
           updated_at: string;
         };
@@ -25,6 +26,7 @@ export interface Database {
           id?: string;
           name: string;
           timezone?: string;
+          ui_font?: "urbanist" | "inter" | "plus-jakarta-sans" | "dm-sans";
           created_at?: string;
           updated_at?: string;
         };
@@ -32,6 +34,7 @@ export interface Database {
           id?: string;
           name?: string;
           timezone?: string;
+          ui_font?: "urbanist" | "inter" | "plus-jakarta-sans" | "dm-sans";
           created_at?: string;
           updated_at?: string;
         };
@@ -45,7 +48,7 @@ export interface Database {
           email: string;
           phone: string | null;
           role: "administrador" | "usuario";
-          status: "invited" | "active" | "disabled";
+          status: "pending" | "active" | "disabled";
           invited_at: string | null;
           activated_at: string | null;
           disabled_at: string | null;
@@ -59,7 +62,7 @@ export interface Database {
           email: string;
           phone?: string | null;
           role: "administrador" | "usuario";
-          status?: "invited" | "active" | "disabled";
+          status?: "pending" | "active" | "disabled";
           invited_at?: string | null;
           activated_at?: string | null;
           disabled_at?: string | null;
@@ -73,7 +76,7 @@ export interface Database {
           email?: string;
           phone?: string | null;
           role?: "administrador" | "usuario";
-          status?: "invited" | "active" | "disabled";
+          status?: "pending" | "active" | "disabled";
           invited_at?: string | null;
           activated_at?: string | null;
           disabled_at?: string | null;
@@ -1245,6 +1248,7 @@ export interface Database {
             | "quote_created"
             | "quote_updated"
             | "quote_status_changed"
+            | "quote_sent_whatsapp"
             | "manual_price_override"
             | "quote_converted_to_order"
             | "order_created"
@@ -1266,6 +1270,7 @@ export interface Database {
             | "quote_created"
             | "quote_updated"
             | "quote_status_changed"
+            | "quote_sent_whatsapp"
             | "manual_price_override"
             | "quote_converted_to_order"
             | "order_created"
@@ -1287,6 +1292,7 @@ export interface Database {
             | "quote_created"
             | "quote_updated"
             | "quote_status_changed"
+            | "quote_sent_whatsapp"
             | "manual_price_override"
             | "quote_converted_to_order"
             | "order_created"
@@ -1876,10 +1882,6 @@ export interface Database {
         Args: Record<string, never>;
         Returns: Json;
       };
-      activate_invited_profile: {
-        Args: Record<string, never>;
-        Returns: Json;
-      };
       get_crm_member_names: {
         Args: { p_user_ids?: string[] | null };
         Returns: { user_id: string; name: string }[];
@@ -2147,6 +2149,12 @@ export interface Database {
           whatsapp_notifications_enabled: boolean;
           is_eligible: boolean;
         }[];
+      };
+      update_organization_ui_font: {
+        Args: {
+          p_ui_font: string;
+        };
+        Returns: Json;
       };
     };
     Enums: Record<string, never>;

@@ -294,13 +294,13 @@ describe("SPEC-12 — Alertas Financeiros Diários das 07h (WhatsApp)", () => {
         hasFinanceiroView: false,
         whatsappNotificationsEnabled: true,
       },
-      // Reinaldo convidado ainda não ativado -> BLOQUEADO até ativar
+      // Reinaldo pendente ainda não aprovado -> BLOQUEADO até aprovação
       {
-        authorizationId: "auth-invited",
+        authorizationId: "auth-pending",
         userId: USER_REINALDO,
         userName: "José Reinaldo",
         userRole: "usuario",
-        userStatus: "invited",
+        userStatus: "pending",
         label: "Reinaldo",
         phoneE164: "+5534999990000",
         authIsActive: true,

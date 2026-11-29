@@ -24,6 +24,7 @@ import {
   validateQuotePayload,
 } from "@/lib/comercial/validators";
 import {
+  COMMERCIAL_KANBAN_COLUMNS,
   formatOrderCode,
   formatQuoteCode,
   getDefaultValidUntilIso,
@@ -37,6 +38,15 @@ import {
 import { convertQuoteToOrder, transitionQuoteStatus } from "@/lib/comercial/repository";
 import { filterCommercialClientsByQuery } from "@/lib/comercial/client-search";
 import { filterCatalogItemsByQuery } from "@/lib/comercial/catalog-search";
+import {
+  buildDefaultQuoteWhatsappCaption,
+  resolveInitialClientWhatsapp,
+  validateSendQuoteWhatsappInput,
+} from "@/lib/comercial/whatsapp-quote";
+import {
+  buildEvolutionSendDocumentRequest,
+  sendEvolutionDocumentMessage,
+} from "@/lib/whatsapp-agent/evolution-client";
 import type { ClientSummaryOption } from "@/lib/crm/types";
 import type { CatalogSelectOption } from "@/lib/catalogo/types";
 
@@ -605,5 +615,126 @@ describe("SPEC-06 — Motor Decimal, Validade, Conversão e PDF Comercial", () =
     expect(orderText).toContain("ARAGUARI INSTALA");
     expect(orderText).toContain("\\(34\\) 98855-6808");
     expect(orderText).toContain("CONDICOES DE PAGAMENTO");
+  });
+
+  it("remove a coluna quote:aprovado do Kanban único mantendo 6 etapas e preserva fluxo completo de pedidos", () => {
+    expect(COMMERCIAL_KANBAN_COLUMNS.map((c) => c.id)).toEqual([
+      "quote:rascunho",
+      "quote:enviado",
+      "order:confirmado",
+      "order:em_execucao",
+      "order:concluido",
+      "closed",
+    ]);
+  });
+
+  it("sugere WhatsApp do cliente, monta legenda padrão e valida payload de envio de PDF", () => {
+    expect(
+      resolveInitialClientWhatsapp({
+        whatsapp: "+5534999991111",
+        businessPhone: "+553432220000",
+      }),
+    ).toEqual({ phone: "+5534999991111", source: "whatsapp" });
+
+    expect(
+      resolveInitialClientWhatsapp({
+        whatsapp: null,
+        businessPhone: "(34) 3222-0000",
+      }),
+    ).toEqual({ phone: "(34) 3222-0000", source: "business_phone" });
+
+    expect(
+      resolveInitialClientWhatsapp({ whatsapp: null, businessPhone: null }),
+    ).toEqual({ phone: "", source: "none" });
+
+    const caption = buildDefaultQuoteWhatsappCaption({
+      documentCode: "ORC-0012",
+      total: 564.5,
+      validUntil: "2026-12-05",
+      client: { displayName: "Empresa Alpha", contactName: "João" },
+    });
+    expect(caption).toContain("João");
+    expect(caption).toContain("ORC-0012");
+    expect(caption).toContain("564,50");
+    expect(caption).toContain("05/12/2026");
+
+    const validated = validateSendQuoteWhatsappInput({
+      phone: "(34) 98855-6808",
+      caption: "  Segue proposta  ",
+      savePhoneToClient: true,
+    });
+    expect(validated).toEqual({
+      recipientPhoneE164: "+5534988556808",
+      caption: "Segue proposta",
+      savePhoneToClient: true,
+    });
+
+    expect(() =>
+      validateSendQuoteWhatsappInput({ phone: "123", caption: "Oi" }),
+    ).toThrow(AppError);
+  });
+
+  it("monta payload Evolution API v2 e v1 para envio de PDF em base64 puro", async () => {
+    const reqV2 = buildEvolutionSendDocumentRequest({
+      baseUrl: "https://evo.exemplo.com/",
+      instanceName: "ari-principal",
+      apiKey: "secret-key",
+      apiVersion: "v2",
+      recipientPhoneE164: "+5534988556808",
+      mediaBase64: "data:application/pdf;base64,JVBERi0xLjQK",
+      fileName: "orcamento-ORC-0012.pdf",
+      caption: "Segue orçamento",
+    });
+
+    expect(reqV2.url).toBe("https://evo.exemplo.com/message/sendMedia/ari-principal");
+    expect(reqV2.body).toEqual({
+      number: "5534988556808",
+      mediatype: "document",
+      mimetype: "application/pdf",
+      caption: "Segue orçamento",
+      media: "JVBERi0xLjQK",
+      fileName: "orcamento-ORC-0012.pdf",
+    });
+
+    const reqV1 = buildEvolutionSendDocumentRequest({
+      baseUrl: "https://evo.exemplo.com",
+      instanceName: "ari-principal",
+      apiKey: "secret-key",
+      apiVersion: "v1",
+      recipientPhoneE164: "+5534988556808",
+      mediaBase64: "JVBERi0xLjQK",
+      fileName: "orcamento-ORC-0012.pdf",
+      caption: "Segue orçamento",
+    });
+    expect(reqV1.body).toEqual({
+      number: "5534988556808",
+      mediaMessage: {
+        mediatype: "document",
+        mimetype: "application/pdf",
+        caption: "Segue orçamento",
+        media: "JVBERi0xLjQK",
+        fileName: "orcamento-ORC-0012.pdf",
+      },
+    });
+
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({ key: { id: "msg-pdf-01" } }),
+    });
+    const sendRes = await sendEvolutionDocumentMessage({
+      baseUrl: "https://evo.exemplo.com",
+      instanceName: "ari-principal",
+      apiKey: "secret-key",
+      apiVersion: "v2",
+      isActive: true,
+      recipientPhoneE164: "+5534988556808",
+      mediaBase64: "JVBERi0xLjQK",
+      fileName: "orcamento-ORC-0012.pdf",
+      caption: "Segue orçamento",
+      fetchFn: mockFetch as unknown as typeof fetch,
+    });
+    expect(sendRes.ok).toBe(true);
+    expect(sendRes.externalMessageId).toBe("msg-pdf-01");
   });
 });

@@ -12,21 +12,24 @@ export default async function LoginPage({
 }) {
   const env = getPublicSupabaseEnv();
   const params = await searchParams;
+  let effectiveReason = params.reason;
 
   if (env.configured) {
     const ctx = await getServerSessionContext();
     if (ctx && ctx.status === "active") {
       redirect("/");
     }
-    if (ctx && ctx.status === "invited") {
-      redirect("/auth/accept-invite");
+    if (ctx && ctx.status === "pending") {
+      effectiveReason = "pending";
     }
   }
 
   return (
     <main id="main">
-      <LoginForm supabaseConfigured={env.configured} reason={params.reason} />
+      <LoginForm
+        supabaseConfigured={env.configured}
+        reason={effectiveReason}
+      />
     </main>
   );
 }
-

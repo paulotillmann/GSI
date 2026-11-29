@@ -5,8 +5,9 @@ import { getPublicSupabaseEnv } from "@/lib/supabase/env";
 import { getServerSessionContext } from "@/lib/auth/server-context";
 import { AppError, toSafeErrorResponse } from "@/lib/errors/app-error";
 import {
+  hasAnyVisibleModule,
   sanitizePermissionsDraft,
-  validateInviteInput,
+  validateUserProfileInput,
 } from "@/lib/auth/admin-service";
 import { GSI_MODULES, type ModuleKey, type UserRole } from "@/lib/auth/guards";
 import type { Database } from "@/types/database";
@@ -29,7 +30,6 @@ async function invokeEdgeAdminUsers(
       cache: "no-store",
     });
 
-    // Se a Edge Function ainda não foi publicada (404), permite fallback seguro no servidor se service_role existir.
     if (response.status === 404) {
       return null;
     }
@@ -98,11 +98,10 @@ export async function GET() {
       }
     }
 
-    // Leitura direta via RLS (admin ativo já tem SELECT nas tabelas da própria organização)
     const { data: users, error: usersErr } = await supabase
       .from("profiles")
       .select(
-        "user_id, organization_id, name, email, phone, role, status, invited_at, activated_at, disabled_at, created_at",
+        "user_id, organization_id, name, email, phone, role, status, activated_at, disabled_at, created_at",
       )
       .eq("organization_id", ctx.organizationId)
       .order("created_at", { ascending: true });
@@ -145,166 +144,30 @@ export async function POST(request: NextRequest) {
 
     const body = (await request.json()) as Record<string, unknown>;
     const action = String(body?.action ?? "");
-    const origin = request.nextUrl.origin;
-    const inviteRedirectTo = `${origin}/auth/callback?next=/auth/accept-invite`;
 
     const supabase = await createSupabaseServerClient();
     const {
       data: { session },
     } = await supabase.auth.getSession();
 
-    // Validação prévia determinística na camada BFF
-    if (action === "invite") {
-      validateInviteInput({
-        name: String(body.name ?? ""),
-        email: String(body.email ?? ""),
-        phone: typeof body.phone === "string" ? body.phone : null,
-      });
-    }
-
     if (session?.access_token) {
       const edgeRes = await invokeEdgeAdminUsers(
         env.url,
         env.publishableKey,
         session.access_token,
-        { ...body, redirectTo: inviteRedirectTo },
+        body,
       );
       if (edgeRes) {
         return NextResponse.json(edgeRes.data, { status: edgeRes.status });
       }
     }
 
-    // Fallback seguro no servidor quando Edge Function ainda não foi publicada e SUPABASE_SERVICE_ROLE_KEY existe no ambiente servidor
     const adminClient = getServerAdminClient();
     if (!adminClient) {
       throw new AppError(
         "NOT_CONFIGURED",
         "Edge Function admin-users não publicada e SUPABASE_SERVICE_ROLE_KEY ausente no servidor.",
       );
-    }
-
-    if (action === "invite") {
-      const validated = validateInviteInput({
-        name: String(body.name ?? ""),
-        email: String(body.email ?? ""),
-        phone: typeof body.phone === "string" ? body.phone : null,
-      });
-      const role: UserRole =
-        body.role === "administrador" ? "administrador" : "usuario";
-      const permissions = sanitizePermissionsDraft(
-        role,
-        body.permissions as Partial<Record<ModuleKey, { canView: boolean; canCreate: boolean; canEdit: boolean; canDelete: boolean }>> | undefined,
-      );
-
-      const { data: existing } = await adminClient
-        .from("profiles")
-        .select("user_id, status")
-        .eq("organization_id", ctx.organizationId)
-        .ilike("email", validated.email)
-        .maybeSingle();
-
-      if (existing) {
-        throw new AppError(
-          "CONFLICT",
-          existing.status === "invited"
-            ? "Já existe um convite pendente para este e-mail. Use Reenviar convite."
-            : "Já existe um usuário cadastrado com este e-mail.",
-        );
-      }
-
-      const { data: invitedData, error: inviteErr } =
-        await adminClient.auth.admin.inviteUserByEmail(validated.email, {
-          data: { name: validated.name },
-          redirectTo: inviteRedirectTo,
-        });
-
-      if (inviteErr || !invitedData?.user) {
-        throw new AppError(
-          "EXTERNAL_INTEGRATION_ERROR",
-          "Não foi possível disparar o convite por e-mail pelo Supabase Auth.",
-        );
-      }
-
-      const newUserId = invitedData.user.id;
-      await adminClient.from("profiles").insert({
-        user_id: newUserId,
-        organization_id: ctx.organizationId,
-        name: validated.name,
-        email: validated.email,
-        phone: validated.phone,
-        role,
-        status: "invited",
-        invited_at: new Date().toISOString(),
-      });
-
-      await adminClient.from("module_permissions").upsert(
-        GSI_MODULES.map((moduleKey) => ({
-          user_id: newUserId,
-          organization_id: ctx.organizationId,
-          module_key: moduleKey,
-          can_view: permissions[moduleKey].canView,
-          can_create: permissions[moduleKey].canCreate,
-          can_edit: permissions[moduleKey].canEdit,
-          can_delete: permissions[moduleKey].canDelete,
-        })),
-      );
-
-      await adminClient.from("audit_events").insert({
-        organization_id: ctx.organizationId,
-        actor_id: ctx.userId,
-        action: "user.invited",
-        entity_type: "profile",
-        entity_id: newUserId,
-        metadata_sanitized: { email: validated.email, role },
-      });
-
-      return NextResponse.json({ ok: true, userId: newUserId }, { status: 201 });
-    }
-
-    if (action === "resend_invite") {
-      const targetUserId = String(body.userId ?? "");
-      const { data: target } = await adminClient
-        .from("profiles")
-        .select("user_id, email, name, status")
-        .eq("organization_id", ctx.organizationId)
-        .eq("user_id", targetUserId)
-        .single();
-
-      if (!target) throw new AppError("NOT_FOUND", "Usuário não encontrado.");
-      if (target.status !== "invited") {
-        throw new AppError(
-          "VALIDATION_ERROR",
-          "Somente usuários com convite pendente podem receber reenvio.",
-        );
-      }
-
-      const { error: resendErr } =
-        await adminClient.auth.admin.inviteUserByEmail(target.email, {
-          data: { name: target.name },
-          redirectTo: inviteRedirectTo,
-        });
-      if (resendErr) {
-        throw new AppError(
-          "EXTERNAL_INTEGRATION_ERROR",
-          "Falha ao reenviar convite por e-mail.",
-        );
-      }
-
-      await adminClient
-        .from("profiles")
-        .update({ invited_at: new Date().toISOString() })
-        .eq("user_id", targetUserId);
-
-      await adminClient.from("audit_events").insert({
-        organization_id: ctx.organizationId,
-        actor_id: ctx.userId,
-        action: "user.invite_resent",
-        entity_type: "profile",
-        entity_id: targetUserId,
-        metadata_sanitized: { email: target.email },
-      });
-
-      return NextResponse.json({ ok: true });
     }
 
     if (action === "update_permissions") {
@@ -329,16 +192,16 @@ export async function POST(request: NextRequest) {
         throw new AppError("NOT_FOUND", "Usuário não encontrado.");
       }
 
-      const validated = validateInviteInput({
+      const validated = validateUserProfileInput({
         name: String(body.name ?? ""),
         email: String(body.email ?? target.email),
         phone: typeof body.phone === "string" ? body.phone : null,
       });
 
-      const currentStatus = target.status as "invited" | "active" | "disabled";
+      const currentStatus = target.status as "pending" | "active" | "disabled";
       const rawStatus = body.status;
       const nextStatus =
-        rawStatus === "invited" ||
+        rawStatus === "pending" ||
         rawStatus === "active" ||
         rawStatus === "disabled"
           ? rawStatus
@@ -350,16 +213,35 @@ export async function POST(request: NextRequest) {
           "Você não pode desativar a própria conta.",
         );
       }
-      if (currentStatus === "invited" && nextStatus === "active") {
+      if (currentStatus !== "pending" && nextStatus === "pending") {
         throw new AppError(
           "VALIDATION_ERROR",
-          "Usuário convidado só é ativado após aceitar o convite e definir senha.",
+          "Não é possível retornar um usuário já aprovado ou desativado para pendente.",
         );
       }
-      if (currentStatus !== "invited" && nextStatus === "invited") {
+
+      const permissions = sanitizePermissionsDraft(
+        role,
+        body.permissions as
+          | Partial<
+              Record<
+                ModuleKey,
+                {
+                  canView: boolean;
+                  canCreate: boolean;
+                  canEdit: boolean;
+                  canDelete: boolean;
+                }
+              >
+            >
+          | undefined,
+      );
+
+      const isApproving = currentStatus === "pending" && nextStatus === "active";
+      if (isApproving && !hasAnyVisibleModule(role, permissions)) {
         throw new AppError(
           "VALIDATION_ERROR",
-          "Não é possível retornar um usuário já ativado ou desativado para pendente.",
+          "Selecione pelo menos um módulo de acesso ou altere o perfil para Administrador antes de aprovar.",
         );
       }
 
@@ -394,7 +276,7 @@ export async function POST(request: NextRequest) {
 
         if (emailChanged) {
           authUpdate.email = validated.email;
-          authUpdate.email_confirm = currentStatus !== "invited";
+          authUpdate.email_confirm = true;
         }
         if (nameChanged || emailChanged) {
           authUpdate.user_metadata = { name: validated.name };
@@ -426,11 +308,6 @@ export async function POST(request: NextRequest) {
           );
         }
       }
-
-      const permissions = sanitizePermissionsDraft(
-        role,
-        body.permissions as Partial<Record<ModuleKey, { canView: boolean; canCreate: boolean; canEdit: boolean; canDelete: boolean }>> | undefined,
-      );
 
       await adminClient
         .from("profiles")
@@ -483,15 +360,22 @@ export async function POST(request: NextRequest) {
         await adminClient.from("audit_events").insert({
           organization_id: ctx.organizationId,
           actor_id: ctx.userId,
-          action:
-            nextStatus === "disabled" ? "user.disabled" : "user.reactivated",
+          action: isApproving
+            ? "user.approved"
+            : nextStatus === "disabled"
+              ? "user.disabled"
+              : "user.reactivated",
           entity_type: "profile",
           entity_id: targetUserId,
-          metadata_sanitized: { status: nextStatus },
+          metadata_sanitized: {
+            email: validated.email,
+            role,
+            status: nextStatus,
+          },
         });
       }
 
-      return NextResponse.json({ ok: true });
+      return NextResponse.json({ ok: true, approved: isApproving });
     }
 
     if (action === "toggle_status") {
@@ -506,25 +390,24 @@ export async function POST(request: NextRequest) {
 
       const { data: target } = await adminClient
         .from("profiles")
-        .select("user_id, status")
+        .select("user_id, email, status, activated_at")
         .eq("organization_id", ctx.organizationId)
         .eq("user_id", targetUserId)
         .single();
 
       if (!target) throw new AppError("NOT_FOUND", "Usuário não encontrado.");
-      if (target.status === "invited" && nextStatus === "active") {
-        throw new AppError(
-          "VALIDATION_ERROR",
-          "Usuário convidado só é ativado após aceitar o convite e definir senha.",
-        );
-      }
+      const isApproving = target.status === "pending" && nextStatus === "active";
 
       await adminClient
         .from("profiles")
         .update({
           status: nextStatus,
-          disabled_at: nextStatus === "disabled" ? new Date().toISOString() : null,
-          activated_at: nextStatus === "active" ? new Date().toISOString() : undefined,
+          disabled_at:
+            nextStatus === "disabled" ? new Date().toISOString() : null,
+          activated_at:
+            nextStatus === "active"
+              ? (target.activated_at ?? new Date().toISOString())
+              : undefined,
         })
         .eq("user_id", targetUserId)
         .eq("organization_id", ctx.organizationId);
@@ -536,10 +419,68 @@ export async function POST(request: NextRequest) {
       await adminClient.from("audit_events").insert({
         organization_id: ctx.organizationId,
         actor_id: ctx.userId,
-        action: nextStatus === "disabled" ? "user.disabled" : "user.reactivated",
+        action: isApproving
+          ? "user.approved"
+          : nextStatus === "disabled"
+            ? "user.disabled"
+            : "user.reactivated",
         entity_type: "profile",
         entity_id: targetUserId,
-        metadata_sanitized: { status: nextStatus },
+        metadata_sanitized: { email: target.email, status: nextStatus },
+      });
+
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "delete_pending") {
+      const targetUserId = String(body.userId ?? "");
+      if (!targetUserId) {
+        throw new AppError("VALIDATION_ERROR", "Usuário inválido.");
+      }
+      if (targetUserId === ctx.userId) {
+        throw new AppError(
+          "VALIDATION_ERROR",
+          "Você não pode excluir a própria conta.",
+        );
+      }
+
+      const { data: target } = await adminClient
+        .from("profiles")
+        .select("user_id, email, name, status")
+        .eq("organization_id", ctx.organizationId)
+        .eq("user_id", targetUserId)
+        .single();
+
+      if (!target) throw new AppError("NOT_FOUND", "Usuário não encontrado.");
+      if (target.status !== "pending") {
+        throw new AppError(
+          "VALIDATION_ERROR",
+          "Somente cadastros pendentes de aprovação podem ser excluídos.",
+        );
+      }
+
+      const { error: deleteErr } =
+        await adminClient.auth.admin.deleteUser(targetUserId);
+      if (deleteErr) {
+        throw new AppError(
+          "EXTERNAL_INTEGRATION_ERROR",
+          "Falha ao excluir o cadastro pendente no Auth.",
+        );
+      }
+
+      await adminClient
+        .from("profiles")
+        .delete()
+        .eq("user_id", targetUserId)
+        .eq("organization_id", ctx.organizationId);
+
+      await adminClient.from("audit_events").insert({
+        organization_id: ctx.organizationId,
+        actor_id: ctx.userId,
+        action: "user.registration_rejected",
+        entity_type: "profile",
+        entity_id: targetUserId,
+        metadata_sanitized: { email: target.email, name: target.name },
       });
 
       return NextResponse.json({ ok: true });
@@ -551,4 +492,3 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(safe.body, { status: safe.status });
   }
 }
-

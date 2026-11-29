@@ -37,7 +37,7 @@ export default async function SettingsUsersPage() {
       supabase
         .from("profiles")
         .select(
-          "user_id, organization_id, name, email, phone, role, status, invited_at, activated_at, disabled_at, created_at",
+          "user_id, organization_id, name, email, phone, role, status, activated_at, disabled_at, created_at",
         )
         .eq("organization_id", ctx.organizationId)
         .order("created_at", { ascending: true }),

@@ -14,6 +14,19 @@ export type ModulePermissionsDraftMap = Record<
   ModulePermissionDraft
 >;
 
+export function createZeroPermissionsDraft(): ModulePermissionsDraftMap {
+  const draft = {} as ModulePermissionsDraftMap;
+  for (const key of GSI_MODULES) {
+    draft[key] = {
+      canView: false,
+      canCreate: false,
+      canEdit: false,
+      canDelete: false,
+    };
+  }
+  return draft;
+}
+
 export function createDefaultPermissionsDraft(
   role: UserRole,
 ): ModulePermissionsDraftMap {
@@ -47,19 +60,17 @@ export function sanitizePermissionsDraft(
   role: UserRole,
   input?: Partial<Record<ModuleKey, Partial<ModulePermissionDraft>>>,
 ): ModulePermissionsDraftMap {
-  const base = createDefaultPermissionsDraft(role);
-  if (role === "administrador" || !input) {
-    return base;
+  if (role === "administrador") {
+    return createDefaultPermissionsDraft("administrador");
   }
+  if (!input) {
+    return createZeroPermissionsDraft();
+  }
+
+  const base = createZeroPermissionsDraft();
 
   for (const key of GSI_MODULES) {
     if (key === "configuracoes") {
-      base[key] = {
-        canView: false,
-        canCreate: false,
-        canEdit: false,
-        canDelete: false,
-      };
       continue;
     }
 
@@ -77,7 +88,15 @@ export function sanitizePermissionsDraft(
   return base;
 }
 
-export function validateInviteInput(input: {
+export function hasAnyVisibleModule(
+  role: UserRole,
+  perms: ModulePermissionsDraftMap,
+): boolean {
+  if (role === "administrador") return true;
+  return GSI_MODULES.some((key) => key !== "configuracoes" && perms[key].canView);
+}
+
+export function validateUserProfileInput(input: {
   name: string;
   email: string;
   phone?: string | null;
@@ -109,3 +128,45 @@ export function validateInviteInput(input: {
   return { name, email, phone };
 }
 
+export function validateRegistrationInput(input: {
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+  confirmPassword: string;
+}): { name: string; email: string; phone: string; password: string } {
+  const base = validateUserProfileInput({
+    name: input.name,
+    email: input.email,
+    phone: input.phone,
+  });
+
+  if (!base.phone) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "Informe um telefone (WhatsApp) válido com DDD.",
+    );
+  }
+
+  const password = input.password ?? "";
+  if (password.length < 8) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "A senha deve ter pelo menos 8 caracteres.",
+    );
+  }
+
+  if (password !== input.confirmPassword) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "As senhas informadas não coincidem.",
+    );
+  }
+
+  return {
+    name: base.name,
+    email: base.email,
+    phone: base.phone,
+    password,
+  };
+}

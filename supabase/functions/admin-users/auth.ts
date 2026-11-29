@@ -38,7 +38,13 @@ export async function authorizeAdmin(
     };
   }
   return {
-    ctx: { adminClient, callerId: caller.id, orgId: callerProfile.organization_id as string },
+    ctx: {
+      adminClient,
+      callerId: caller.id,
+      orgId: callerProfile.organization_id as string,
+      supabaseUrl,
+      anonKey,
+    },
   };
 }
 

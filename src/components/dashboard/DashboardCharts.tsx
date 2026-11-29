@@ -3,7 +3,7 @@ import type {
   CashflowPoint,
   CommercialBarPoint,
   QuoteStatusSlice,
-} from "@/mocks/dashboard.fixtures";
+} from "@/lib/dashboard/types";
 import { EmptyState, StatusPill } from "@/components/ds/StatusStates";
 
 function formatCompactBrl(value: number): string {
@@ -46,11 +46,15 @@ export function CommercialBarsChart({
 }: {
   data: CommercialBarPoint[];
 }) {
-  if (data.length === 0) {
+  const hasAnyValue = data.some(
+    (point) => point.currentValue > 0 || point.previousValue > 0,
+  );
+
+  if (data.length === 0 || !hasAnyValue) {
     return (
       <EmptyState
-        title="Sem dados comerciais no período"
-        description="Não há valores demonstrativos para o intervalo selecionado."
+        title="Sem movimentação comercial no período"
+        description="Quando houver orçamentos registrados no intervalo selecionado, o comparativo aparecerá aqui."
       />
     );
   }
@@ -59,7 +63,7 @@ export function CommercialBarsChart({
     1000,
     ...data.flatMap((point) => [point.currentValue, point.previousValue]),
   );
-  const ceiling = Math.ceil(maxVal / 10000) * 10000;
+  const ceiling = Math.ceil(maxVal / 1000) * 1000;
   const ticks = [1, 0.75, 0.5, 0.25, 0].map((ratio) =>
     formatCompactBrl(ceiling * ratio),
   );
@@ -76,11 +80,17 @@ export function CommercialBarsChart({
       <div
         className="bars__cols"
         role="img"
-        aria-label="Gráfico demonstrativo de evolução comercial comparando período atual e anterior"
+        aria-label="Gráfico de evolução comercial comparando período atual e anterior"
       >
         {data.map((point) => {
-          const curRatio = Math.max(0.03, point.currentValue / ceiling);
-          const prevRatio = Math.max(0.03, point.previousValue / ceiling);
+          const curRatio =
+            point.currentValue > 0
+              ? Math.max(0.03, point.currentValue / ceiling)
+              : 0;
+          const prevRatio =
+            point.previousValue > 0
+              ? Math.max(0.03, point.previousValue / ceiling)
+              : 0;
           return (
             <div
               key={point.label}
@@ -127,8 +137,8 @@ export function QuotesDonutChart({
   if (breakdown.length === 0 || totalCount === 0) {
     return (
       <EmptyState
-        title="Nenhum orçamento no resumo"
-        description="Quando houver orçamentos no período, a distribuição por status aparecerá aqui."
+        title="Nenhum orçamento registrado"
+        description="Quando houver orçamentos cadastrados, a distribuição por status aparecerá aqui."
       />
     );
   }
@@ -144,7 +154,7 @@ export function QuotesDonutChart({
         <div
           className="ring"
           role="img"
-          aria-label={`Taxa demonstrativa de aprovação de orçamentos: ${clampedPct}%`}
+          aria-label={`Taxa de aprovação de orçamentos: ${clampedPct}%`}
         >
           <svg width="148" height="148" viewBox="0 0 148 148" aria-hidden="true">
             <circle
@@ -199,11 +209,15 @@ export function CashflowDivergingChart({
 }: {
   series: CashflowPoint[];
 }) {
-  if (series.length === 0) {
+  const hasAnyMovement = series.some(
+    (item) => item.inflow > 0 || item.outflow > 0,
+  );
+
+  if (series.length === 0 || !hasAnyMovement) {
     return (
       <EmptyState
-        title="Sem movimentações no período"
-        description="Não há lançamentos demonstrativos de entradas e saídas para exibir."
+        title="Sem movimentações realizadas no mês"
+        description="Quando houver receitas ou despesas efetivadas no período, o fluxo aparecerá aqui."
       />
     );
   }
@@ -212,7 +226,7 @@ export function CashflowDivergingChart({
     1000,
     ...series.flatMap((item) => [item.inflow, item.outflow]),
   );
-  const stepMax = Math.ceil(maxBar / 2000) * 2000;
+  const stepMax = Math.ceil(maxBar / 1000) * 1000;
   const maxNet = Math.max(
     1000,
     ...series.map((item) => Math.abs(item.netAccumulated)),
@@ -253,11 +267,13 @@ export function CashflowDivergingChart({
       <div
         className="flow__cols"
         role="img"
-        aria-label="Gráfico demonstrativo de entradas e saídas financeiras com linha de saldo líquido"
+        aria-label="Gráfico de entradas e saídas financeiras realizadas com linha de saldo líquido"
       >
         {series.map((item) => {
-          const upScale = Math.max(0.05, item.inflow / stepMax);
-          const downScale = Math.max(0.05, item.outflow / stepMax);
+          const upScale =
+            item.inflow > 0 ? Math.max(0.05, item.inflow / stepMax) : 0;
+          const downScale =
+            item.outflow > 0 ? Math.max(0.05, item.outflow / stepMax) : 0;
           return (
             <div
               key={item.label}
@@ -300,4 +316,3 @@ export function CashflowDivergingChart({
     </div>
   );
 }
-

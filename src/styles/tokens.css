@@ -179,3 +179,19 @@
   color-scheme: dark;
 }
 
+[data-font="urbanist"] {
+  --font: var(--font-urbanist), "Urbanist", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+[data-font="inter"] {
+  --font: var(--font-inter), "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+[data-font="plus-jakarta-sans"] {
+  --font: var(--font-plus-jakarta-sans), "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+[data-font="dm-sans"] {
+  --font: var(--font-dm-sans), "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+

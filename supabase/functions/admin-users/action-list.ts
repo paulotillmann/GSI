@@ -5,7 +5,7 @@ export async function handleList(ctx: AdminActionContext) {
   const { data: users, error: usersErr } = await adminClient
     .from("profiles")
     .select(
-      "user_id, organization_id, name, email, phone, role, status, invited_at, activated_at, disabled_at, created_at",
+      "user_id, organization_id, name, email, phone, role, status, activated_at, disabled_at, created_at",
     )
     .eq("organization_id", orgId)
     .order("created_at", { ascending: true });

@@ -87,7 +87,6 @@ export function buildMonthlyCashflowSeries(
   todayDateKey: string = getCurrentSaoPauloDateKey(),
 ): MonthlyCashflowBucket[] {
   if (monthKey === "all") {
-    const currentYear = todayDateKey.slice(0, 4);
     const months = [
       { key: "m01", label: "Jan", month: "01" },
       { key: "m02", label: "Fev", month: "02" },

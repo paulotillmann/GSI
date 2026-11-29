@@ -6,11 +6,7 @@ import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { APP_TIMEZONE } from "@/lib/format/br";
 import { GsiLogo } from "@/components/ds/GsiLogo";
-import {
-  DASHBOARD_DEMO_DATASET,
-  DASHBOARD_DEMO_NOTICE,
-  type NotificationDemoItem,
-} from "@/mocks/dashboard.fixtures";
+import type { TopbarNotificationItem } from "@/lib/dashboard/types";
 
 interface AppTopbarProps {
   organizationName: string;
@@ -19,7 +15,7 @@ interface AppTopbarProps {
   userName: string;
   userRole: "administrador" | "usuario";
   onOpenMobileMenu?: () => void;
-  notifications?: NotificationDemoItem[];
+  notifications?: TopbarNotificationItem[];
 }
 
 function getInitials(name: string): string {
@@ -36,7 +32,7 @@ export function AppTopbar({
   userName,
   userRole,
   onOpenMobileMenu,
-  notifications = DASHBOARD_DEMO_DATASET.notifications,
+  notifications = [],
 }: AppTopbarProps) {
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
@@ -179,8 +175,8 @@ export function AppTopbar({
               onClick={() => setNotifOpen((prev) => !prev)}
               aria-expanded={notifOpen}
               aria-haspopup="dialog"
-              aria-label="Notificações demonstrativas"
-              title="Notificações (Dados demonstrativos)"
+              aria-label="Central de notificações"
+              title="Notificações"
             >
               <svg className="ico" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
@@ -195,34 +191,67 @@ export function AppTopbar({
               <div
                 className="pop"
                 role="dialog"
-                aria-label="Central de notificações demonstrativas"
+                aria-label="Central de notificações"
               >
                 <div className="pop__head">
                   <b>Notificações</b>
-                  <span className="pill pill--plain pill--warn">
-                    {DASHBOARD_DEMO_NOTICE}
+                  <span className="pill pill--plain pill--neutral">
+                    {notifications.length === 0
+                      ? "Em dia"
+                      : `${notifications.length} pendência${notifications.length > 1 ? "s" : ""}`}
                   </span>
                 </div>
                 <div className="pop__list">
-                  {notifications.map((item) => (
-                    <div key={item.id} className="pop__item">
-                      <span
-                        className={`ptile ptile--sm tone--${item.tone}`}
-                        aria-hidden="true"
-                      >
-                        <svg className="ico" viewBox="0 0 24 24">
-                          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-                        </svg>
-                      </span>
+                  {notifications.length === 0 ? (
+                    <div className="pop__item">
                       <div className="cell__text">
-                        <b>{item.title}</b>
-                        <small>{item.subtitle}</small>
+                        <b>Nenhuma pendência imediata</b>
+                        <small>
+                          Compromissos de hoje, lembretes e vencimentos do dia
+                          aparecerão aqui.
+                        </small>
                       </div>
                     </div>
-                  ))}
+                  ) : (
+                    notifications.map((item) => {
+                      const inner = (
+                        <>
+                          <span
+                            className={`ptile ptile--sm tone--${item.tone}`}
+                            aria-hidden="true"
+                          >
+                            <svg className="ico" viewBox="0 0 24 24">
+                              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                            </svg>
+                          </span>
+                          <div className="cell__text">
+                            <b>{item.title}</b>
+                            <small>
+                              {item.subtitle} · {item.timeLabel}
+                            </small>
+                          </div>
+                        </>
+                      );
+
+                      return item.href ? (
+                        <Link
+                          key={item.id}
+                          href={item.href}
+                          className="pop__item"
+                          onClick={() => setNotifOpen(false)}
+                        >
+                          {inner}
+                        </Link>
+                      ) : (
+                        <div key={item.id} className="pop__item">
+                          {inner}
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
                 <div className="pop__foot">
-                  <span>Alertas reais serão ativados nas SPECS 07 e 12</span>
+                  <span>Resumo operacional em tempo real</span>
                   <button
                     type="button"
                     className="linkbtn"

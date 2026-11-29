@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import type { DashboardSnapshot } from "@/lib/dashboard/service";
-import type { CommercialPeriodKey } from "@/mocks/dashboard.fixtures";
+import type {
+  CommercialPeriodKey,
+  DashboardSnapshot,
+} from "@/lib/dashboard/types";
 import { formatCurrencyBrl } from "@/lib/format/br";
 import { EmptyState, StatusPill } from "@/components/ds/StatusStates";
 import {
@@ -69,7 +71,7 @@ export function DashboardClient({
 }: DashboardClientProps) {
   const [period, setPeriod] = useState<CommercialPeriodKey>("6m");
 
-  const commercialPoints = snapshot.commercialSeries[period] ?? [];
+  const commercialPoints = snapshot.commercialSeries?.[period] ?? [];
   const kpiGridClass =
     snapshot.kpis.length >= 5
       ? "kpis kpis--5 kpis--scroll"
@@ -88,17 +90,26 @@ export function DashboardClient({
               marginBottom: 8,
             }}
           >
-            <StatusPill tone="warn">{snapshot.notice}</StatusPill>
+            {snapshot.isDemo ? (
+              <StatusPill tone="warn">{snapshot.notice}</StatusPill>
+            ) : (
+              <StatusPill tone="good">{snapshot.notice}</StatusPill>
+            )}
             <StatusPill tone="neutral" plain>
               {organizationName}
             </StatusPill>
           </div>
           <h1>Olá, {firstName}</h1>
           <p>
-            Visão executiva demonstrativa com indicadores operacionais e
-            comerciais simulados. Os valores exibidos são{" "}
-            <b>{snapshot.notice.toLowerCase()}</b> e não refletem registros
-            reais do banco de dados.
+            {snapshot.isDemo ? (
+              <>
+                Visão executiva demonstrativa com indicadores operacionais e
+                comerciais simulados. Os valores exibidos são{" "}
+                <b>{snapshot.notice.toLowerCase()}</b>.
+              </>
+            ) : (
+              "Visão executiva consolidada em tempo real com indicadores comerciais, operacionais e financeiros autorizados ao seu perfil."
+            )}
           </p>
         </div>
 
@@ -112,42 +123,44 @@ export function DashboardClient({
       </header>
 
       {/* Faixa de KPIs */}
-      <section className={kpiGridClass} aria-label="Indicadores principais">
-        {snapshot.kpis.map((kpi, idx) => (
-          <Link
-            key={kpi.id}
-            href={kpi.href}
-            className={`kpi kpi--${idx + 1}`}
-            title={`${kpi.label} (${snapshot.notice})`}
-          >
-            <div className="kpi__label">
-              <KpiIcon id={kpi.id} />
-              <span>{kpi.label}</span>
-            </div>
-            <div className="kpi__value">
-              {kpi.valueType === "currency" ? (
-                formatCurrencyBrl(kpi.value)
-              ) : (
-                <>
-                  {kpi.value}{" "}
-                  {kpi.unitLabel ? (
-                    <span className="kpi__unit">{kpi.unitLabel}</span>
-                  ) : null}
-                </>
-              )}
-            </div>
-            <div className="kpi__foot">
-              <span
-                className={`delta ${kpi.deltaPositive ? "delta--up" : "delta--down"}`}
-              >
-                {kpi.deltaLabel}
-              </span>
-              <small>{kpi.comparisonText}</small>
-              {kpi.sparkline ? <SparklineSvg values={kpi.sparkline} /> : null}
-            </div>
-          </Link>
-        ))}
-      </section>
+      {snapshot.kpis.length > 0 ? (
+        <section className={kpiGridClass} aria-label="Indicadores principais">
+          {snapshot.kpis.map((kpi, idx) => (
+            <Link
+              key={kpi.id}
+              href={kpi.href}
+              className={`kpi kpi--${idx + 1}`}
+              title={kpi.label}
+            >
+              <div className="kpi__label">
+                <KpiIcon id={kpi.id} />
+                <span>{kpi.label}</span>
+              </div>
+              <div className="kpi__value">
+                {kpi.valueType === "currency" ? (
+                  formatCurrencyBrl(kpi.value)
+                ) : (
+                  <>
+                    {kpi.value}{" "}
+                    {kpi.unitLabel ? (
+                      <span className="kpi__unit">{kpi.unitLabel}</span>
+                    ) : null}
+                  </>
+                )}
+              </div>
+              <div className="kpi__foot">
+                <span
+                  className={`delta ${kpi.deltaPositive ? "delta--up" : "delta--down"}`}
+                >
+                  {kpi.deltaLabel}
+                </span>
+                <small>{kpi.comparisonText}</small>
+                {kpi.sparkline ? <SparklineSvg values={kpi.sparkline} /> : null}
+              </div>
+            </Link>
+          ))}
+        </section>
+      ) : null}
 
       {/* Linha A: Evolução Comercial + Situação dos Orçamentos */}
       <section className="ov-row ov-row--a" aria-label="Desempenho comercial">
@@ -156,49 +169,66 @@ export function DashboardClient({
             <div className="chead__text">
               <h2>
                 Evolução comercial
-                <StatusPill tone="warn" plain>
-                  {snapshot.notice}
-                </StatusPill>
+                {snapshot.isDemo ? (
+                  <StatusPill tone="warn" plain>
+                    {snapshot.notice}
+                  </StatusPill>
+                ) : null}
               </h2>
-              <p>Comparativo entre período selecionado e período anterior</p>
+              <p>
+                {snapshot.commercialSeries
+                  ? "Comparativo entre período selecionado e período anterior"
+                  : "Visualização condicionada à permissão do módulo Orçamentos e Pedidos"}
+              </p>
             </div>
 
-            <div className="legend">
-              <span>
-                <i style={{ ["--k" as string]: "var(--ink)" }} />
-                Atual
-              </span>
-              <span>
-                <i style={{ ["--k" as string]: "var(--card-3)" }} />
-                Anterior
-              </span>
-            </div>
+            {snapshot.commercialSeries ? (
+              <>
+                <div className="legend">
+                  <span>
+                    <i style={{ ["--k" as string]: "var(--ink)" }} />
+                    Atual
+                  </span>
+                  <span>
+                    <i style={{ ["--k" as string]: "var(--card-3)" }} />
+                    Anterior
+                  </span>
+                </div>
 
-            <div
-              className="seg"
-              role="group"
-              aria-label="Período da evolução comercial"
-            >
-              <button
-                type="button"
-                className="seg__btn"
-                aria-pressed={period === "6m"}
-                onClick={() => setPeriod("6m")}
-              >
-                6 meses
-              </button>
-              <button
-                type="button"
-                className="seg__btn"
-                aria-pressed={period === "6s"}
-                onClick={() => setPeriod("6s")}
-              >
-                6 semanas
-              </button>
-            </div>
+                <div
+                  className="seg"
+                  role="group"
+                  aria-label="Período da evolução comercial"
+                >
+                  <button
+                    type="button"
+                    className="seg__btn"
+                    aria-pressed={period === "6m"}
+                    onClick={() => setPeriod("6m")}
+                  >
+                    6 meses
+                  </button>
+                  <button
+                    type="button"
+                    className="seg__btn"
+                    aria-pressed={period === "6s"}
+                    onClick={() => setPeriod("6s")}
+                  >
+                    6 semanas
+                  </button>
+                </div>
+              </>
+            ) : null}
           </div>
 
-          <CommercialBarsChart data={commercialPoints} />
+          {snapshot.commercialSeries ? (
+            <CommercialBarsChart data={commercialPoints} />
+          ) : (
+            <EmptyState
+              title="Acesso comercial restrito"
+              description="Seu perfil não possui autorização para visualizar a evolução comercial."
+            />
+          )}
         </article>
 
         <article className="card">
@@ -206,13 +236,16 @@ export function DashboardClient({
             <div className="chead__text">
               <h2>
                 Situação dos orçamentos
-                <StatusPill tone="warn" plain>
-                  {snapshot.notice}
-                </StatusPill>
+                {snapshot.isDemo ? (
+                  <StatusPill tone="warn" plain>
+                    {snapshot.notice}
+                  </StatusPill>
+                ) : null}
               </h2>
               <p>
-                {snapshot.quoteStatus.totalCount} propostas simuladas por etapa
-                do funil
+                {snapshot.quoteStatus
+                  ? `${snapshot.quoteStatus.totalCount} ${snapshot.quoteStatus.totalCount === 1 ? "proposta registrada" : "propostas registradas"} por etapa do funil`
+                  : "Visualização condicionada à permissão do módulo Orçamentos e Pedidos"}
               </p>
             </div>
             {canViewQuotes ? (
@@ -222,12 +255,19 @@ export function DashboardClient({
             ) : null}
           </div>
 
-          <QuotesDonutChart
-            approvalRatePct={snapshot.quoteStatus.approvalRatePct}
-            totalCount={snapshot.quoteStatus.totalCount}
-            totalApprovedAmount={snapshot.quoteStatus.totalApprovedAmount}
-            breakdown={snapshot.quoteStatus.breakdown}
-          />
+          {snapshot.quoteStatus ? (
+            <QuotesDonutChart
+              approvalRatePct={snapshot.quoteStatus.approvalRatePct}
+              totalCount={snapshot.quoteStatus.totalCount}
+              totalApprovedAmount={snapshot.quoteStatus.totalApprovedAmount}
+              breakdown={snapshot.quoteStatus.breakdown}
+            />
+          ) : (
+            <EmptyState
+              title="Acesso comercial restrito"
+              description="Seu perfil não possui autorização para visualizar a situação dos orçamentos."
+            />
+          )}
         </article>
       </section>
 
@@ -241,9 +281,11 @@ export function DashboardClient({
             <div className="chead__text">
               <h2>
                 Entradas e saídas
-                <StatusPill tone="warn" plain>
-                  {snapshot.notice}
-                </StatusPill>
+                {snapshot.isDemo ? (
+                  <StatusPill tone="warn" plain>
+                    {snapshot.notice}
+                  </StatusPill>
+                ) : null}
               </h2>
               <p>
                 {snapshot.cashflow
@@ -263,19 +305,19 @@ export function DashboardClient({
               <CashflowDivergingChart series={snapshot.cashflow.series} />
               <dl className="dl">
                 <div>
-                  <dt>Entradas no período</dt>
+                  <dt>Entradas realizadas</dt>
                   <dd style={{ color: "var(--good)" }}>
                     {formatCurrencyBrl(snapshot.cashflow.totalInflow)}
                   </dd>
                 </div>
                 <div>
-                  <dt>Saídas no período</dt>
+                  <dt>Saídas realizadas</dt>
                   <dd style={{ color: "var(--bad)" }}>
                     {formatCurrencyBrl(snapshot.cashflow.totalOutflow)}
                   </dd>
                 </div>
                 <div>
-                  <dt>Saldo líquido demonstrativo</dt>
+                  <dt>Saldo líquido realizado</dt>
                   <dd>{formatCurrencyBrl(snapshot.cashflow.netBalance)}</dd>
                 </div>
               </dl>
@@ -295,7 +337,7 @@ export function DashboardClient({
                 <span className="live" aria-hidden="true" />
                 Compromissos
               </h2>
-              <p>{snapshot.notice} · fuso America/Sao_Paulo</p>
+              <p>Próximas visitas e reuniões · fuso America/Sao_Paulo</p>
             </div>
             {canViewAgenda ? (
               <Link href="/agenda" className="linkbtn">
@@ -304,10 +346,15 @@ export function DashboardClient({
             ) : null}
           </div>
 
-          {snapshot.appointments.length === 0 ? (
+          {!canViewAgenda ? (
+            <EmptyState
+              title="Acesso à agenda restrito"
+              description="Seu perfil não possui permissão para visualizar compromissos da agenda."
+            />
+          ) : snapshot.appointments.length === 0 ? (
             <EmptyState
               title="Nenhum compromisso agendado"
-              description="Quando houver visitas técnicas ou reuniões, elas aparecerão aqui."
+              description="Quando houver visitas técnicas ou reuniões programadas, elas aparecerão aqui."
             />
           ) : (
             <div className="ov-feed__list">
@@ -342,11 +389,13 @@ export function DashboardClient({
             <div className="chead__text">
               <h2>
                 Lembretes
-                <StatusPill tone="warn" plain>
-                  {snapshot.notice}
-                </StatusPill>
+                {snapshot.isDemo ? (
+                  <StatusPill tone="warn" plain>
+                    {snapshot.notice}
+                  </StatusPill>
+                ) : null}
               </h2>
-              <p>Pendências operacionais e comerciais simuladas</p>
+              <p>Pendências operacionais e comerciais ativas</p>
             </div>
             {canViewReminders ? (
               <Link href="/lembretes" className="linkbtn">
@@ -355,10 +404,15 @@ export function DashboardClient({
             ) : null}
           </div>
 
-          {snapshot.reminders.length === 0 ? (
+          {!canViewReminders ? (
+            <EmptyState
+              title="Acesso a lembretes restrito"
+              description="Seu perfil não possui permissão para visualizar lembretes."
+            />
+          ) : snapshot.reminders.length === 0 ? (
             <EmptyState
               title="Nenhum lembrete pendente"
-              description="Novos lembretes da equipe ou do resumo diário serão exibidos aqui."
+              description="Novos lembretes da web, do WhatsApp ou do resumo diário aparecerão aqui."
             />
           ) : (
             <div>

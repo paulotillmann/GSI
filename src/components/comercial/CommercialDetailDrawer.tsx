@@ -26,6 +26,7 @@ interface CommercialDetailDrawerProps {
   canConvert: boolean;
   onClose: () => void;
   onRequestEditQuote: (quote: QuoteDetailView) => void;
+  onRequestSendQuoteWhatsapp: (quote: QuoteDetailView) => void;
   onRequestConvertQuote: (quote: QuoteDetailView) => void;
   onOpenOrderById: (orderId: string) => void;
   onOpenQuoteById: (quoteId: string) => void;
@@ -146,6 +147,7 @@ export function CommercialDetailDrawer({
   canConvert,
   onClose,
   onRequestEditQuote,
+  onRequestSendQuoteWhatsapp,
   onRequestConvertQuote,
   onOpenOrderById,
   onOpenQuoteById,
@@ -331,13 +333,13 @@ export function CommercialDetailDrawer({
               {[
                 { label: "Rascunho", step: 0 },
                 { label: "Enviado", step: 1 },
-                { label: "Aprovado", step: 2 },
+                { label: "Confirmado", step: 2 },
                 { label: "Em execução", step: 3 },
                 { label: "Concluído", step: 4 },
               ].map((node, index, arr) => {
                 const currentStep = order
                   ? order.status === "confirmado"
-                    ? 2.5
+                    ? 2
                     : order.status === "em_execucao"
                       ? 3
                       : order.status === "concluido"
@@ -348,7 +350,7 @@ export function CommercialDetailDrawer({
                     : quote?.status === "enviado"
                       ? 1
                       : quote?.status === "aprovado"
-                        ? 2
+                        ? 1.5
                         : -1;
                 const isDone = currentStep > node.step;
                 const isNow =
@@ -739,14 +741,17 @@ export function CommercialDetailDrawer({
                   </button>
                 ) : null}
 
-                {canEdit && quote.status === "rascunho" ? (
+                {canEdit &&
+                (quote.status === "rascunho" || quote.status === "enviado") ? (
                   <button
                     type="button"
                     className="btn"
                     disabled={busyAction}
-                    onClick={() => void applyQuoteTransition("enviado")}
+                    onClick={() => onRequestSendQuoteWhatsapp(quote)}
                   >
-                    Marcar Enviado
+                    {quote.status === "enviado"
+                      ? "Reenviar ao cliente"
+                      : "Enviar ao cliente"}
                   </button>
                 ) : null}
 
@@ -799,7 +804,9 @@ export function CommercialDetailDrawer({
                   </button>
                 ) : null}
 
-                {canConvert && quote.status === "aprovado" ? (
+                {canConvert &&
+                  quote.status !== "recusado" &&
+                  quote.status !== "cancelado" ? (
                   <button
                     type="button"
                     className="btn btn--primary"
@@ -815,16 +822,90 @@ export function CommercialDetailDrawer({
             {order && canEdit ? (
               <>
                 {order.status === "confirmado" ? (
-                  <button
-                    type="button"
-                    className="btn btn--primary"
-                    disabled={busyAction}
-                    onClick={() => void applyOrderTransition("em_execucao")}
-                  >
-                    Iniciar execução
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn--primary"
+                      disabled={busyAction}
+                      onClick={() => void applyOrderTransition("em_execucao")}
+                    >
+                      Iniciar execução
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={busyAction}
+                      onClick={() =>
+                        setPendingConfirm({
+                          kind: "order",
+                          nextStatus: "concluido",
+                          label: `Concluir pedido ${order.documentCode}`,
+                        })
+                      }
+                    >
+                      Concluir pedido
+                    </button>
+                  </>
                 ) : null}
                 {order.status === "em_execucao" ? (
+                  <>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={busyAction}
+                      onClick={() => void applyOrderTransition("confirmado")}
+                    >
+                      Voltar p/ Confirmado
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--primary"
+                      disabled={busyAction}
+                      onClick={() =>
+                        setPendingConfirm({
+                          kind: "order",
+                          nextStatus: "concluido",
+                          label: `Concluir pedido ${order.documentCode}`,
+                        })
+                      }
+                    >
+                      Concluir pedido
+                    </button>
+                  </>
+                ) : null}
+                {order.status === "concluido" ? (
+                  <>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={busyAction}
+                      onClick={() =>
+                        setPendingConfirm({
+                          kind: "order",
+                          nextStatus: "confirmado",
+                          label: `Reabrir pedido ${order.documentCode} para Pedido Confirmado`,
+                        })
+                      }
+                    >
+                      Voltar p/ Confirmado
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--primary"
+                      disabled={busyAction}
+                      onClick={() =>
+                        setPendingConfirm({
+                          kind: "order",
+                          nextStatus: "em_execucao",
+                          label: `Reabrir pedido ${order.documentCode} para Em Execução`,
+                        })
+                      }
+                    >
+                      Reabrir p/ Em Execução
+                    </button>
+                  </>
+                ) : null}
+                {order.status === "cancelado" ? (
                   <button
                     type="button"
                     className="btn btn--primary"
@@ -832,12 +913,12 @@ export function CommercialDetailDrawer({
                     onClick={() =>
                       setPendingConfirm({
                         kind: "order",
-                        nextStatus: "concluido",
-                        label: `Concluir pedido ${order.documentCode}`,
+                        nextStatus: "confirmado",
+                        label: `Reabrir pedido ${order.documentCode} para Pedido Confirmado (reativa a Conta a Receber no Financeiro)`,
                       })
                     }
                   >
-                    Concluir pedido
+                    Reabrir p/ Confirmado
                   </button>
                 ) : null}
                 {order.status !== "concluido" && order.status !== "cancelado" ? (

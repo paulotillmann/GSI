@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { DEFAULT_UI_FONT } from "@/lib/appearance/fonts";
 import { GsiLogo } from "@/components/ds/GsiLogo";
 import { ErrorState, StatusPill } from "@/components/ds/StatusStates";
 
@@ -14,20 +15,20 @@ interface AcceptInviteFormProps {
 
 export function AcceptInviteForm({
   initialStatus,
-  initialMode,
 }: AcceptInviteFormProps) {
   const router = useRouter();
   const [linkState, setLinkState] = useState<
     "checking" | "ready" | "expired" | "used_or_missing"
   >(() => (initialStatus === "expired" ? "expired" : "checking"));
-  const [mode, setMode] = useState<"invite" | "recovery">(
-    initialMode === "recovery" ? "recovery" : "invite",
-  );
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-font", DEFAULT_UI_FONT);
+  }, []);
 
   useEffect(() => {
     if (initialStatus === "expired") {
@@ -42,7 +43,6 @@ export function AcceptInviteForm({
         const hash = window.location.hash.replace(/^#/, "");
         const hashParams = new URLSearchParams(hash);
         const hashError = hashParams.get("error");
-        const hashType = hashParams.get("type");
         const accessToken = hashParams.get("access_token");
         const refreshToken = hashParams.get("refresh_token");
 
@@ -51,17 +51,16 @@ export function AcceptInviteForm({
           return;
         }
 
-        if (hashType === "recovery") {
-          setMode("recovery");
-        }
-
         if (accessToken && refreshToken) {
           const { error } = await supabase.auth.setSession({
             access_token: accessToken,
             refresh_token: refreshToken,
           });
-          // Limpa fragmentos sensíveis da URL imediatamente
-          window.history.replaceState(null, "", window.location.pathname + window.location.search);
+          window.history.replaceState(
+            null,
+            "",
+            window.location.pathname + window.location.search,
+          );
           if (error) {
             if (!cancelled) setLinkState("expired");
             return;
@@ -79,7 +78,7 @@ export function AcceptInviteForm({
 
         const { data: ctxRaw } = await supabase.rpc("get_my_auth_context");
         const ctx = ctxRaw as { status?: string } | null;
-        if (ctx?.status === "disabled") {
+        if (ctx?.status !== "active") {
           await supabase.auth.signOut();
           if (!cancelled) setLinkState("used_or_missing");
           return;
@@ -116,22 +115,27 @@ export function AcceptInviteForm({
       const { error: updateErr } = await supabase.auth.updateUser({ password });
 
       if (updateErr) {
-        setErrorMsg("Não foi possível definir a senha. O link pode ter expirado.");
-        return;
-      }
-
-      const { error: activateErr } = await supabase.rpc(
-        "activate_invited_profile",
-      );
-      if (activateErr) {
-        setErrorMsg("Conta bloqueada ou não autorizada para ativação.");
+        const errCode = (updateErr as { code?: string }).code ?? "";
+        const errMsg = updateErr.message?.toLowerCase() ?? "";
+        if (
+          errCode === "same_password" ||
+          errMsg.includes("different from the old password")
+        ) {
+          setErrorMsg(
+            "Por segurança, escolha uma nova senha diferente da anterior.",
+          );
+          return;
+        }
+        setErrorMsg(
+          "Não foi possível definir a senha. O link pode ter expirado.",
+        );
         return;
       }
 
       router.push("/");
       router.refresh();
     } catch {
-      setErrorMsg("Erro ao finalizar ativação da conta. Tente novamente.");
+      setErrorMsg("Erro ao atualizar sua senha. Tente novamente.");
     } finally {
       setSaving(false);
     }
@@ -142,7 +146,7 @@ export function AcceptInviteForm({
       <div className="signin">
         <div className="signin__card">
           <StatusPill tone="info">Validando link</StatusPill>
-          <p className="signin__sub">Verificando convite ou token de recuperação...</p>
+          <p className="signin__sub">Verificando token de recuperação...</p>
         </div>
       </div>
     );
@@ -156,12 +160,12 @@ export function AcceptInviteForm({
             title={
               linkState === "expired"
                 ? "Link expirado ou inválido"
-                : "Convite já utilizado ou sessão ausente"
+                : "Sessão ausente ou conta sem acesso ativo"
             }
             message={
               linkState === "expired"
-                ? "Este link de convite ou redefinição expirou. Solicite o reenvio ao administrador ou peça uma nova recuperação no login."
-                : "Se você já definiu sua senha anteriormente, faça login com seu e-mail e senha."
+                ? "Este link de redefinição expirou. Solicite uma nova recuperação na tela de login."
+                : "Somente usuários ativos podem redefinir a senha. Caso tenha acabado de se cadastrar, aguarde a aprovação de um administrador."
             }
             action={
               <Link className="btn btn--primary" href="/login">
@@ -179,9 +183,7 @@ export function AcceptInviteForm({
       <div className="signin__card">
         <div>
           <GsiLogo surface="auto" className="gsi-logo--signin" />
-          <h1>
-            {mode === "recovery" ? "Definir nova senha" : "Ativar conta no GSI"}
-          </h1>
+          <h1>Definir nova senha</h1>
           <p className="signin__sub">
             Crie uma senha pessoal e intransferível (mínimo de 8 caracteres).
           </p>
@@ -203,7 +205,11 @@ export function AcceptInviteForm({
           </div>
         ) : null}
 
-        <form onSubmit={handleSubmit} noValidate style={{ display: "grid", gap: 14 }}>
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          style={{ display: "grid", gap: 14 }}
+        >
           <label className="field">
             <span>Nova senha</span>
             <div className="inwrap inwrap--end">

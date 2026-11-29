@@ -57,7 +57,7 @@ function mapRpcCommercialError(error: {
   if (msg.includes("QUOTE_NOT_APPROVED")) {
     return new AppError(
       "VALIDATION_ERROR",
-      "Somente orçamentos aprovados podem ser convertidos manualmente em pedido.",
+      "Orçamentos recusados ou cancelados precisam ser reabertos para rascunho antes de converter em pedido.",
     );
   }
   if (msg.includes("QUOTE_LOCKED_STATUS")) {
@@ -120,6 +120,7 @@ function mapRpcCommercialError(error: {
 
 function getQuoteColumnId(status: QuoteStatus): KanbanColumnId {
   if (status === "recusado" || status === "cancelado") return "closed";
+  if (status === "aprovado") return "quote:enviado";
   return `quote:${status}` as KanbanColumnId;
 }
 

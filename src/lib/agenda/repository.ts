@@ -80,7 +80,7 @@ export async function listAgendaMembers(
         ? "active"
         : row.status === "disabled"
           ? "disabled"
-          : "invited",
+          : "pending",
     hasPhone: Boolean(row.has_phone),
   }));
 }

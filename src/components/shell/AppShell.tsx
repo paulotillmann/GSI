@@ -24,12 +24,22 @@ import {
 import { AppTopbar } from "@/components/ds/AppTopbar";
 import { GsiLogo } from "@/components/ds/GsiLogo";
 import { ModuleIcon } from "@/components/shell/ModuleIcons";
+import { RouteTransitionStage } from "@/components/shell/RouteTransitionStage";
+import { useMenuRouteTransition } from "@/components/shell/useMenuRouteTransition";
+import {
+  DEFAULT_UI_FONT,
+  UI_FONT_CHANGE_EVENT,
+  normalizeUiFont,
+  type UiFontId,
+} from "@/lib/appearance/fonts";
+import type { TopbarNotificationItem } from "@/lib/dashboard/types";
 
 interface AppShellProps {
   ctx: ServerSessionContext;
   sectionLabel?: string;
   pageLabel?: string;
   wrapMain?: boolean;
+  notifications?: TopbarNotificationItem[];
   children: ReactNode;
 }
 
@@ -72,13 +82,29 @@ export function AppShell({
   sectionLabel,
   pageLabel,
   wrapMain = true,
+  notifications = [],
   children,
 }: AppShellProps) {
   const pathname = usePathname() || "/";
   const router = useRouter();
   const alreadyInsideShell = useContext(AppShellPresenceContext);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const serverFont = normalizeUiFont(ctx.organizationFont);
+  const [syncedServerFont, setSyncedServerFont] =
+    useState<UiFontId>(serverFont);
+  const [activeFont, setActiveFont] = useState<UiFontId>(serverFont);
+
+  if (syncedServerFont !== serverFont) {
+    setSyncedServerFont(serverFont);
+    setActiveFont(serverFont);
+  }
   const isRail = useSyncExternalStore(subscribeRail, getRailSnapshot, () => false);
+  const {
+    phase: transitionPhase,
+    progress: transitionProgress,
+    activeNavPathname,
+    handleMenuClick,
+  } = useMenuRouteTransition(pathname);
 
   const authorizedItems = getAuthorizedNavItems(ctx);
   const mobileTabs = getMobileTabItems(ctx);
@@ -97,6 +123,23 @@ export function AppShell({
     }
     document.documentElement.classList.toggle("is-rail", isRail);
   }, [isRail]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-font", activeFont);
+  }, [activeFont]);
+
+  useEffect(() => {
+    function handleFontChange(event: Event) {
+      const custom = event as CustomEvent<UiFontId>;
+      setActiveFont(normalizeUiFont(custom.detail));
+    }
+
+    window.addEventListener(UI_FONT_CHANGE_EVENT, handleFontChange);
+    return () => {
+      window.removeEventListener(UI_FONT_CHANGE_EVENT, handleFontChange);
+      document.documentElement.setAttribute("data-font", DEFAULT_UI_FONT);
+    };
+  }, []);
 
   const toggleRail = useCallback(() => {
     const next = !document.documentElement.classList.contains("is-rail");
@@ -146,7 +189,8 @@ export function AppShell({
 
   return (
     <AppShellPresenceContext.Provider value={true}>
-      <aside className="side" aria-label="Menu principal lateral">
+      <div className="app-font-scope" data-font={activeFont}>
+        <aside className="side" aria-label="Menu principal lateral">
         <div className="side__head">
           <Link href="/" className="brand" aria-label="Início GSI — Gestão Inteligente">
             <GsiLogo surface="on-dark" className="gsi-logo--side" />
@@ -190,13 +234,14 @@ export function AppShell({
                   {NAV_GROUP_LABELS[groupKey]}
                 </span>
                 {items.map((item) => {
-                  const active = isNavItemActive(pathname, item.href);
+                  const active = isNavItemActive(activeNavPathname, item.href);
                   return (
                     <Link
                       key={item.moduleKey}
                       href={item.href}
                       prefetch={false}
                       className="snav__item"
+                      onClick={(event) => handleMenuClick(item.href, event)}
                       aria-current={active ? "page" : undefined}
                       title={item.label}
                     >
@@ -240,27 +285,34 @@ export function AppShell({
           pageLabel={resolvedPageLabel}
           userName={ctx.name}
           userRole={ctx.role}
+          notifications={notifications}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
 
-        {wrapMain ? (
-          <main className="content" id="main">
-            {children}
-          </main>
-        ) : (
-          children
-        )}
+        <RouteTransitionStage
+          phase={transitionPhase}
+          progress={transitionProgress}
+        >
+          {wrapMain ? (
+            <main className="content" id="main">
+              {children}
+            </main>
+          ) : (
+            children
+          )}
+        </RouteTransitionStage>
       </div>
 
       {/* Tabbar inferior fixa em telas <= 760px */}
       <nav className="tabbar" aria-label="Navegação rápida mobile">
         {mobileTabs.map((item) => {
-          const active = isNavItemActive(pathname, item.href);
+          const active = isNavItemActive(activeNavPathname, item.href);
           return (
             <Link
               key={item.moduleKey}
               href={item.href}
               prefetch={false}
+              onClick={(event) => handleMenuClick(item.href, event)}
               aria-current={active ? "page" : undefined}
             >
               <ModuleIcon moduleKey={item.moduleKey} />
@@ -319,14 +371,17 @@ export function AppShell({
 
               <div className="modal__body" style={{ gap: 8 }}>
                 {authorizedItems.map((item) => {
-                  const active = isNavItemActive(pathname, item.href);
+                  const active = isNavItemActive(activeNavPathname, item.href);
                   return (
                     <Link
                       key={item.moduleKey}
                       href={item.href}
                       prefetch={false}
                       className="btn"
-                      onClick={() => setMobileMenuOpen(false)}
+                      onClick={(event) => {
+                        handleMenuClick(item.href, event);
+                        setMobileMenuOpen(false);
+                      }}
                       aria-current={active ? "page" : undefined}
                       style={{
                         justifyContent: "space-between",
@@ -373,6 +428,7 @@ export function AppShell({
           </div>
         </>
       ) : null}
+      </div>
     </AppShellPresenceContext.Provider>
   );
 }
