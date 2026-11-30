@@ -20,6 +20,7 @@
   "observability": {
     "enabled": true
   },
+  "keep_vars": true,
   "vars": {
     "NEXT_PUBLIC_APP_NAME": "GSI — Gestão Inteligente",
     "NEXT_PUBLIC_APP_TIMEZONE": "America/Sao_Paulo"
