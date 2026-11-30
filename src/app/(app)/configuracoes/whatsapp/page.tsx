@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { ErrorState } from "@/components/ds/StatusStates";
 import { EvolutionSettingsClient } from "@/components/settings/EvolutionSettingsClient";
 import {
+  getWhatsappAgentWebhookUrl,
   maskEvolutionApiKey,
   type EvolutionConfigView,
   type EvolutionTestStatus,
@@ -73,13 +74,8 @@ export default async function SettingsWhatsappPage() {
         updatedAt: null,
       };
 
-  const supabaseBase = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(
-    /\/+$/,
-    "",
-  );
-  const webhookUrl = supabaseBase
-    ? `${supabaseBase}/functions/v1/evolution-webhook`
-    : "/functions/v1/evolution-webhook";
+  const webhookUrl =
+    getWhatsappAgentWebhookUrl() ?? "WHATSAPP_AGENT_WEBHOOK_URL não configurada";
 
   return (
     <EvolutionSettingsClient

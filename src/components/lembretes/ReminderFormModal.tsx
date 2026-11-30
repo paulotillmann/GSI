@@ -208,10 +208,10 @@ export function ReminderFormModal({
                 >
                   <div>
                     <div style={{ fontWeight: 600, fontSize: "var(--fs-sm)" }}>
-                      Agendar aviso na fila WhatsApp
+                      Avisar no WhatsApp antes do horário
                     </div>
                     <div style={{ fontSize: "var(--fs-xs)", color: "var(--muted)" }}>
-                      Registra na fila idempotente para disparo na SPEC-08.
+                      Usa a antecedência definida em Preferências (padrão 30 min).
                     </div>
                   </div>
                   <button

@@ -25,7 +25,11 @@ export interface ValidatedPreferencesInput {
   dailySummaryTime: string;
   quoteRemindersEnabled: boolean;
   whatsappNotificationsEnabled: boolean;
+  reminderLeadMinutes: number;
 }
+
+export const DEFAULT_REMINDER_LEAD_MINUTES = 30;
+export const MAX_REMINDER_LEAD_MINUTES = 1440;
 
 export function validateReminderInput(raw: unknown): ValidatedReminderInput {
   if (!raw || typeof raw !== "object") {
@@ -105,6 +109,19 @@ export function validatePreferencesInput(
       "Informe o horário do resumo diário no formato HH:mm (ex.: 07:00).";
   }
 
+  const rawLead =
+    body.reminderLeadMinutes === undefined || body.reminderLeadMinutes === null
+      ? DEFAULT_REMINDER_LEAD_MINUTES
+      : Number(body.reminderLeadMinutes);
+  if (
+    !Number.isInteger(rawLead) ||
+    rawLead < 0 ||
+    rawLead > MAX_REMINDER_LEAD_MINUTES
+  ) {
+    fieldErrors.reminderLeadMinutes =
+      "Informe a antecedência do aviso em minutos, entre 0 e 1440 (24 horas).";
+  }
+
   if (Object.keys(fieldErrors).length > 0) {
     throw new LembreteValidationError(
       Object.values(fieldErrors)[0] ?? "Preferências inválidas.",
@@ -123,6 +140,7 @@ export function validatePreferencesInput(
       body.whatsappNotificationsEnabled === undefined
         ? true
         : Boolean(body.whatsappNotificationsEnabled),
+    reminderLeadMinutes: rawLead,
   };
 }
 

@@ -7,7 +7,6 @@ import {
 import { validateReminderInput } from "@/lib/lembretes/validators";
 import {
   createManualReminder,
-  enqueueReminderNotification,
   loadLembretesDashboardData,
 } from "@/lib/lembretes/repository";
 import type { ReminderSourceType, ReminderStatus } from "@/lib/lembretes/types";
@@ -60,18 +59,17 @@ export async function POST(request: NextRequest) {
     const scheduleWhatsapp = body?.scheduleWhatsapp !== false;
 
     const supabase = await createSupabaseServerClient();
-    const reminder = await createManualReminder(supabase, ctx, validated, "web");
-
-    let outboxResult: { queued: boolean; deduped: boolean; status: string } | null =
-      null;
-    if (scheduleWhatsapp) {
-      outboxResult = await enqueueReminderNotification(supabase, reminder);
-    }
-
-    return NextResponse.json(
-      { ok: true, reminder, outboxResult },
-      { status: 201 },
+    // O aviso no WhatsApp é enfileirado pelo cron gsi_reminder_lead_sweep na antecedência
+    // configurada em notification_preferences.reminder_lead_minutes (migration 0025).
+    const reminder = await createManualReminder(
+      supabase,
+      ctx,
+      validated,
+      "web",
+      scheduleWhatsapp,
     );
+
+    return NextResponse.json({ ok: true, reminder }, { status: 201 });
   } catch (error) {
     return toLembretesErrorResponse(error);
   }

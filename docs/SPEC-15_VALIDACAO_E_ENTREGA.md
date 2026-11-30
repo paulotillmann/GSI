@@ -4,7 +4,7 @@
 **Data da validação:** 26/11/2026 (`America/Sao_Paulo`)  
 **Escopo validado:** MVP completo (`SPEC-00` a `SPEC-12` + `SPEC-15`).  
 **Módulos explicitamente adiados (NÃO implementados):** `SPEC-13` (NFS-e) e `SPEC-14` (Boletos Sicoob).  
-**Dependências proibidas verificadas:** zero uso de `n8n`, zero cadastro público (`auth.signUp`), zero segredos no frontend (`NEXT_PUBLIC_*`).
+**Dependências proibidas verificadas:** zero cadastro público (`auth.signUp`), zero segredos no frontend (`NEXT_PUBLIC_*`).
 
 ---
 
@@ -39,7 +39,7 @@ Inspeção realizada antes de qualquer alteração de código, confirmando prese
    - Corrigidos os 5 avisos de lint em `src/components/auth/LoginForm.tsx` (troca de `window.location.href` por `router.replace` + `router.refresh`), `src/components/financeiro/FinanceiroClient.tsx` e `src/lib/financeiro/aggregation.ts`.
    - Atualizada descrição de metadata em `src/app/layout.tsx`.
 4. **Suíte de aceite integrado (`tests/spec15-integrated-acceptance.test.ts` e atualização de `tests/dashboard-navigation.test.ts`):**
-   - Cobertura automatizada dos 8 cenários integrados da `SPEC-15`, projeção real do Dashboard sem fallback para fixtures, segurança de webhook/dedupe, ausência de `auth.signUp`, ausência de `n8n` e ausência de segredos no bundle cliente.
+   - Cobertura automatizada dos 8 cenários integrados da `SPEC-15`, projeção real do Dashboard sem fallback para fixtures, segurança de webhook/dedupe, ausência de `auth.signUp` e ausência de segredos no bundle cliente. (O agente WhatsApp passou a rodar no N8N em 30/11/2026; ver `docs/WHATSAPP_AGENT_N8N.md`.)
 
 ---
 
@@ -76,8 +76,7 @@ Todas as 20 migrations versionadas em `supabase/migrations/` encontram-se aplica
 
 - **Edge Functions (`ACTIVE`):**
   1. `admin-users` (`verify_jwt: true`) — convite, reenvio, edição de permissões e desativação
-  2. `evolution-webhook` (`verify_jwt: false`, autenticado por segredo/HMAC/origem + dedupe atômico `23505` + rate limit)
-  3. `interpret-command` (`verify_jwt: false`, protegido por segredo interno/service_role)
+  2. ~~`evolution-webhook`~~ e 3. ~~`interpret-command`~~ — substituídas em 30/11/2026 pelo workflow N8N "GSI - Agente WhatsApp Equipe" + RPCs `agent_*` (migration 0024). Código removido do repositório em 30/11/2026 após validação real (ver `docs/WHATSAPP_AGENT_N8N.md`).
   4. `process-note-ai` (`verify_jwt: false`, protegido por JWT de usuário com permissão `notas`+`crm` ou segredo interno; descarta áudio da memória após transcrição)
   5. `send-whatsapp` (`verify_jwt: true`)
   6. `daily-reminders` (`verify_jwt: true`)
@@ -86,6 +85,7 @@ Todas as 20 migrations versionadas em `supabase/migrations/` encontram-se aplica
 - **Cron Jobs (`pg_cron`) ativos:**
   - `gsi_daily_financial_alerts_0700_brt` (`0 10 * * *` = 07:00 `America/Sao_Paulo`, `active: true`)
   - `gsi_daily_financial_alerts_retry_sweep` (`*/5 * * * *`, `active: true`)
+  - `gsi_daily_reminders_sweep` (`*/15 * * * *`) e `gsi_send_whatsapp_outbox` (`*/2 * * * *`) — adicionados na migration 0024
 
 ---
 
@@ -97,7 +97,7 @@ Todas as 20 migrations versionadas em `supabase/migrations/` encontram-se aplica
 3. **Orçamento misto + descontos + PDF + Kanban único + conversão manual em pedido:** validado em `computeCommercialDocumentTotals`, `generateQuotePdfBuffer` (PDF 1.4 válido com validade 7 dias), `orders.source_quote_id UNIQUE` e `orders (organization_id, sequential_number) UNIQUE`.
 4. **Pedido confirmado gera contas a receber UMA vez + baixa parcial alimenta caixa realizado:** validado via `uq_receivables_org_source_order` (`23505` em duplicata), `chk_financial_installments_settled_status` (`23514` em sobreliquidação) e `uq_cash_movements_org_settlement_source` (1:1 baixa → caixa realizado).
 5. **Contas a pagar parceladas, comprovante privado, saldo mensal e alertas 07h em 2 mensagens:** validado bucket privado `financial-receipts`, `calculateMonthlySummary` (apenas `status = 'realizado'`), `daily-financial-alerts` e `buildFinancialAlertDirectionPreview` (duas mensagens distintas: `financial_payables_0700` e `financial_receivables_0700`, com saldo pendente após baixas parciais).
-6. **WhatsApp dedicado, webhook autorizado, dedupe e bloqueio de não autorizados:** validado em `evolution-webhook` (verificação de segredo, dedupe atômico `uq_wa_webhook_events_org_ext_id`, checagem em `whatsapp_agent_authorizations` antes de qualquer comando; remetentes não autorizados retornam `ignored_unauthorized` sem acionar comandos nem iniciar chat comercial).
+6. **WhatsApp dedicado, webhook autorizado, dedupe e bloqueio de não autorizados:** validado originalmente em `evolution-webhook`; desde 30/11/2026 a mesma regra está em `agent_begin_event` (migration 0024, testes em `tests/whatsapp-agent-rpcs.test.ts`) (verificação de segredo, dedupe atômico `uq_wa_webhook_events_org_ext_id`, checagem em `whatsapp_agent_authorizations` antes de qualquer comando; remetentes não autorizados retornam `ignored_unauthorized` sem acionar comandos nem iniciar chat comercial).
 7. **Bloco de notas web vinculado a cliente, transcrição integral + resumo e descarte do áudio:** validado em `validateCreateNoteInput` (rejeita sem `clientId` UUID), `BlocoDeNotasClient` (revisão antes de salvar) e `process-note-ai` (`audioBytes = undefined` imediatamente após transcrição, sem persistência de áudio no Storage/DB).
 8. **Dashboard real sem apresentar fixtures como dado real:** `dashboardService` aponta para `SupabaseDashboardService`; `DashboardClient`, `DashboardCharts` e `AppTopbar` não importam `@/mocks/dashboard.fixtures`; banco vazio retorna zeros/estados vazios honestos (`isDemo: false`).
 

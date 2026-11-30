@@ -143,7 +143,7 @@ export async function buildDailySummaryForUser(
     if (candidateIds.length > 0) {
       const { data: dayAppts } = await supabase
         .from("appointments")
-        .select("id, title, starts_at, client_id")
+        .select("id, title, starts_at, client_id, client_label")
         .eq("organization_id", ctx.organizationId)
         .eq("status", "scheduled")
         .in("id", candidateIds)
@@ -168,7 +168,9 @@ export async function buildDailySummaryForUser(
         title: a.title,
         startsAt: a.starts_at,
         timeLabel: getSaoPauloTimeKey(a.starts_at),
-        clientName: a.client_id ? (clientMap.get(a.client_id) ?? null) : null,
+        clientName: a.client_id
+          ? (clientMap.get(a.client_id) ?? null)
+          : (a.client_label ?? null),
       }));
     }
   }
@@ -248,7 +250,7 @@ export async function buildDailySummaryForUser(
   // 4. Lembretes pessoais manuais ou via agente pendentes até o fim do dia
   const { data: personalRows } = await supabase
     .from("reminders")
-    .select("id, title, due_at, source_type, client_id")
+    .select("id, title, due_at, source_type, client_id, client_label")
     .eq("organization_id", ctx.organizationId)
     .eq("owner_user_id", ctx.userId)
     .eq("status", "pending")
@@ -276,7 +278,9 @@ export async function buildDailySummaryForUser(
     title: r.title,
     dueAt: r.due_at,
     sourceType: r.source_type as ReminderSourceType,
-    clientName: r.client_id ? (personalClientMap.get(r.client_id) ?? null) : null,
+    clientName: r.client_id
+      ? (personalClientMap.get(r.client_id) ?? null)
+      : (r.client_label ?? null),
     isOverdue: getSaoPauloDateKey(r.due_at) < dateKey,
   }));
 

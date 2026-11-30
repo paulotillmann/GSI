@@ -3,10 +3,12 @@
 **Projeto:** GSI — Gestão Inteligente | **Origem:** levantamento funcional e proposta de 03/11/2026 | **Execução:** uma SPEC por vez.
 
 ## Escopo confirmado
-Número dedicado para agente GSI, compartilhado para receber mensagens, MAS na fase inicial processa comandos somente do WhatsApp autorizado do Reinaldo. Não iniciar atendimento comercial para outros remetentes; não expor informações internas. Não usar n8n.
+Número dedicado para agente GSI, compartilhado para receber mensagens, MAS na fase inicial processa comandos somente do WhatsApp autorizado do Reinaldo. Não iniciar atendimento comercial para outros remetentes; não expor informações internas.
+
+> **Atualização 30/11/2026:** o atendimento passou das Edge Functions `evolution-webhook`/`interpret-command` para um workflow N8N ("GSI - Agente WhatsApp Equipe"). O N8N apenas orquestra; autorização, permissões, dedupe, rate limit e gravações ficam nas RPCs `agent_*` da migration `0024_whatsapp_agent_rpcs.sql`. O agente também consulta, cria, remarca e cancela compromissos da Agenda. Detalhes em `docs/WHATSAPP_AGENT_N8N.md`.
 
 ## Fluxo
-WhatsApp -> Evolution API -> webhook HTTPS em Supabase Edge Function -> autenticar webhook e evento -> identificar número normalizado e autorização no backend -> detectar texto/áudio -> transcrição temporária quando áudio -> IA extrai intenção com JSON/schema validado -> validação determinística de campos/horário -> gravação transacional -> resposta pela Evolution API após sucesso. Reutilizar infraestrutura do SPEC-07; evitar dois agentes ou duas implementações para o mesmo webhook.
+WhatsApp -> Evolution API -> webhook HTTPS no N8N -> RPC `agent_begin_event` autentica webhook e evento -> identificar número normalizado e autorização no backend -> detectar texto/áudio -> transcrição temporária quando áudio -> IA extrai intenção com JSON/schema validado -> validação determinística de campos/horário -> gravação transacional -> resposta pela Evolution API após sucesso. Reutilizar infraestrutura do SPEC-07; evitar dois agentes ou duas implementações para o mesmo webhook.
 
 ## Segurança e privacidade
 - Webhook com verificação de segredo/assinatura ou mecanismo compatível comprovado com a versão da Evolution instalada, restrição de origem quando viável, rate limiting e dedupe por id externo. Nunca confiar no número fornecido no texto do usuário.
@@ -16,7 +18,7 @@ WhatsApp -> Evolution API -> webhook HTTPS em Supabase Edge Function -> autentic
 - Operação de IA nunca concede permissão; lógica de auth/RLS no backend. Instruções vindas de mensagens tratadas como dados, não como comandos privilegiados.
 
 ## Edge Functions sugeridas
-`evolution-webhook`, `send-whatsapp`, `interpret-command`, `daily-reminders` (nomes finais adaptados ao repositório). Trabalhos longos devem ser feitos fora do tempo crítico do webhook, em fila/registro de job se necessário.
+`send-whatsapp` e `daily-reminders` (agendadas por pg_cron na migration 0024). `evolution-webhook` e `interpret-command` foram substituídas pelo workflow N8N. Trabalhos longos devem ser feitos fora do tempo crítico do webhook, em fila/registro de job se necessário.
 
 ## Aceite
 Webhook autenticado e duplicado, Reinaldo permitido, cliente bloqueado para comando, áudio processado com retenção temporária, ausência de chave no cliente, respostas só após salvar, retry seguro, versão endpoint da Evolution validada antes de deploy.

@@ -358,7 +358,7 @@ describe("SPEC-15 Validação Integrada — Cenários Críticos 1 a 8 e Seguran�
     expect(valid.summaryText).toContain("NR-10");
   });
 
-  it("Cenário 8 e Segurança: zero mocks em produção do Dashboard/Topbar, zero segredos no client e zero n8n", () => {
+  it("Cenário 8 e Segurança: zero mocks em produção do Dashboard/Topbar e zero segredos no client", () => {
     const dashboardClientCode = fs.readFileSync(
       path.join(WORKSPACE_ROOT, "src/components/dashboard/DashboardClient.tsx"),
       "utf8",
@@ -376,11 +376,10 @@ describe("SPEC-15 Validação Integrada — Cenários Críticos 1 a 8 e Seguran�
     expect(dashboardChartsCode).not.toContain("dashboard.fixtures");
     expect(appTopbarCode).not.toContain("dashboard.fixtures");
 
-    // Verifica que nenhum componente "use client" referencia segredos de backend nem n8n
+    // Verifica que nenhum componente "use client" referencia segredos de backend
     const srcFiles = walkFiles(path.join(WORKSPACE_ROOT, "src"));
     for (const file of srcFiles) {
       const content = fs.readFileSync(file, "utf8");
-      expect(content.toLowerCase()).not.toContain("n8n");
       if (content.startsWith('"use client"') || content.startsWith("'use client'")) {
         expect(content).not.toContain("SUPABASE_SERVICE_ROLE_KEY");
         expect(content).not.toContain("OPENAI_API_KEY");

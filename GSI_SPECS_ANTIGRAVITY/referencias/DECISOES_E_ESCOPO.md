@@ -2,7 +2,7 @@
 
 - Produto: GSI — Gestão Inteligente; proposta comercial original chamada Gestão Comercial Inteligente para Sr. Reinaldo, engenharia e serviços elétricos (03/11/2026).
 - IDE: Google Antigravity com Vibe Coding; construir sequencialmente por SPEC e validação do usuário. Projeto já tem Design System pronto, que não pode ser recriado.
-- Stack planejada: Next.js/React/TypeScript, Supabase vazio inicialmente, Auth/Postgres/Storage/Cron/Edge Functions, Evolution API + OpenAI; sem n8n.
+- Stack planejada: Next.js/React/TypeScript, Supabase vazio inicialmente, Auth/Postgres/Storage/Cron/Edge Functions, Evolution API + OpenAI. Agente WhatsApp da equipe no N8N desde 30/11/2026, com regras em RPCs do Supabase.
 - Ordem: SPEC-00 -> SPEC-01 login/usuários -> SPEC-02 dashboard/menu com MOCKS claramente marcados -> demais funcionalidades.
 - Perfis: Administrador e Usuário. Admin cria perfis e permissões em Configurações > Usuários; sem registro público; convite por e-mail e senha definida pelo usuário; financeiro negado por padrão.
 - Agenda: multiusuário, atribuição a técnicos, aviso WhatsApp informativo sem resposta de confirmação.

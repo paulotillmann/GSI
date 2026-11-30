@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { getPublicSupabaseEnv } from "@/lib/supabase/env";
+import { getWhatsappAgentWebhookUrl } from "@/lib/integrations/evolution";
 import { getServerSessionContext } from "@/lib/auth/server-context";
 import { AppError, toSafeErrorResponse } from "@/lib/errors/app-error";
 
@@ -17,11 +17,11 @@ export async function POST() {
       );
     }
 
-    const env = getPublicSupabaseEnv();
-    if (!env.configured || !env.url) {
+    const webhookUrl = getWhatsappAgentWebhookUrl();
+    if (!webhookUrl) {
       throw new AppError(
         "NOT_CONFIGURED",
-        "NEXT_PUBLIC_SUPABASE_URL não configurada.",
+        "WHATSAPP_AGENT_WEBHOOK_URL não configurada.",
       );
     }
 
@@ -55,7 +55,6 @@ export async function POST() {
 
     const cleanBase = settings.base_url.trim().replace(/\/+$/, "");
     const encodedInstance = encodeURIComponent(settings.instance_name.trim());
-    const webhookUrl = `${env.url.replace(/\/+$/, "")}/functions/v1/evolution-webhook`;
 
     const evoRes = await fetch(`${cleanBase}/webhook/set/${encodedInstance}`, {
       method: "POST",

@@ -22,9 +22,10 @@ import type {
   ReminderView,
   RemindersSummaryCounts,
 } from "@/lib/lembretes/types";
-import type {
-  ValidatedPreferencesInput,
-  ValidatedReminderInput,
+import {
+  DEFAULT_REMINDER_LEAD_MINUTES,
+  type ValidatedPreferencesInput,
+  type ValidatedReminderInput,
 } from "@/lib/lembretes/validators";
 
 type ReminderRow = Database["public"]["Tables"]["reminders"]["Row"];
@@ -75,7 +76,9 @@ function mapReminderRow(
     organizationId: row.organization_id,
     ownerUserId: row.owner_user_id,
     clientId: row.client_id,
-    clientName: row.client_id ? (clientMap.get(row.client_id) ?? null) : null,
+    clientName: row.client_id
+      ? (clientMap.get(row.client_id) ?? null)
+      : (row.client_label ?? null),
     sourceType: row.source_type as ReminderSourceType,
     sourceId: row.source_id,
     title: row.title,
@@ -111,6 +114,7 @@ export async function getOrCreatePreferences(
       timezone: data.timezone,
       quoteRemindersEnabled: data.quote_reminders_enabled,
       whatsappNotificationsEnabled: data.whatsapp_notifications_enabled,
+      reminderLeadMinutes: data.reminder_lead_minutes,
       updatedAt: data.updated_at,
     };
   }
@@ -123,6 +127,7 @@ export async function getOrCreatePreferences(
     timezone: "America/Sao_Paulo",
     quoteRemindersEnabled: false,
     whatsappNotificationsEnabled: true,
+    reminderLeadMinutes: DEFAULT_REMINDER_LEAD_MINUTES,
     updatedAt: null,
   };
 }
@@ -143,6 +148,7 @@ export async function updatePreferences(
         timezone: "America/Sao_Paulo",
         quote_reminders_enabled: input.quoteRemindersEnabled,
         whatsapp_notifications_enabled: input.whatsappNotificationsEnabled,
+        reminder_lead_minutes: input.reminderLeadMinutes,
       },
       { onConflict: "user_id" },
     )
@@ -161,6 +167,7 @@ export async function updatePreferences(
     timezone: data.timezone,
     quoteRemindersEnabled: data.quote_reminders_enabled,
     whatsappNotificationsEnabled: data.whatsapp_notifications_enabled,
+    reminderLeadMinutes: data.reminder_lead_minutes,
     updatedAt: data.updated_at,
   };
 }
@@ -404,6 +411,7 @@ export async function createManualReminder(
   ctx: ServerSessionContext,
   input: ValidatedReminderInput,
   origin: ReminderOrigin = "web",
+  whatsappNotify = true,
 ): Promise<ReminderView> {
   const { data, error } = await supabase
     .from("reminders")
@@ -418,6 +426,7 @@ export async function createManualReminder(
       due_at: input.dueAtIso,
       status: "pending",
       origin,
+      whatsapp_notify: whatsappNotify,
       created_by: ctx.userId,
       updated_by: ctx.userId,
     })

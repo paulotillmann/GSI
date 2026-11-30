@@ -586,8 +586,8 @@ export function EvolutionSettingsClient({
                   Ativar integração Evolution API
                 </div>
                 <div style={{ fontSize: "var(--fs-xs)", color: "var(--muted)" }}>
-                  Habilita disparos na fila WhatsApp e respostas do agente pela
-                  Edge Function.
+                  Habilita disparos na fila WhatsApp e respostas do agente de
+                  atendimento.
                 </div>
               </div>
               <span className="toggle" aria-hidden="true" />
@@ -722,13 +722,13 @@ export function EvolutionSettingsClient({
                   </button>
                 </div>
                 <span className="field__hint">
-                  Validado em todas as requisições recebidas em evolution-webhook.
+                  Validado em todas as requisições recebidas pelo agente de atendimento.
                 </span>
               </div>
 
               <div className="field">
                 <label htmlFor="evo-webhook-url" className="field__label">
-                  Endpoint HTTPS do Webhook (Edge Function)
+                  Endpoint HTTPS do Webhook (agente de atendimento)
                 </label>
                 <div style={{ display: "flex", gap: 8 }}>
                   <input
@@ -1102,7 +1102,7 @@ export function EvolutionSettingsClient({
             {webhookLogs.length === 0 ? (
               <EmptyState
                 title="Sem eventos registrados"
-                description="Os eventos recebidos em evolution-webhook aparecerão aqui com status e idempotência."
+                description="Os eventos recebidos pelo agente de atendimento aparecerão aqui com status e idempotência."
               />
             ) : (
               <div style={{ overflowX: "auto" }}>

@@ -107,6 +107,15 @@ export function normalizeEvolutionInstanceName(rawName: string): string {
   return trimmed;
 }
 
+/**
+ * Endpoint do agente WhatsApp (workflow externo) que recebe MESSAGES_UPSERT da Evolution.
+ * Somente servidor: depende de WHATSAPP_AGENT_WEBHOOK_URL.
+ */
+export function getWhatsappAgentWebhookUrl(): string | null {
+  const raw = (process.env.WHATSAPP_AGENT_WEBHOOK_URL ?? "").trim();
+  return raw ? raw.replace(/\/+$/, "") : null;
+}
+
 export function maskEvolutionApiKey(secret: string | null | undefined): string | null {
   const value = (secret ?? "").trim();
   if (!value) return null;

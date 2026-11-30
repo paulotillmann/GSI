@@ -6,7 +6,7 @@
 Esta é a SPEC inicial. Não começar implementando módulos. Auditar código e Design System pré-existente; o banco Supabase começa vazio. Preservar tudo que já foi feito visualmente. Se houver conflito entre uma decisão técnica nova e o projeto existente, documentar, propor mudança mínima e solicitar decisão antes de alterar arquitetura relevante.
 
 ## Stack-alvo (validar compatibilidade com o repositório)
-TypeScript, React/Next.js, Supabase PostgreSQL, Auth, Storage, Edge Functions e Cron; Tailwind e demais ferramentas visuais apenas se já compatíveis com o Design System. OpenAI API e Evolution API por Edge Functions. n8n não é dependência. Não fazer downgrade/upgrade de dependências sem justificativa.
+TypeScript, React/Next.js, Supabase PostgreSQL, Auth, Storage, Edge Functions e Cron; Tailwind e demais ferramentas visuais apenas se já compatíveis com o Design System. OpenAI API e Evolution API por Edge Functions; o agente de atendimento WhatsApp da equipe roda no N8N (decisão de 30/11/2026, ver `docs/WHATSAPP_AGENT_N8N.md`), com regras de negócio em RPCs versionadas. Não fazer downgrade/upgrade de dependências sem justificativa.
 
 ## Arquitetura e separação
 - Frontend por features (páginas/rotas, componentes existentes, hooks e serviços); lógica de regras no backend/RPC/Edge Function quando privilegiada.

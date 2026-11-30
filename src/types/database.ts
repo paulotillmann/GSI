@@ -389,6 +389,7 @@ export interface Database {
           id: string;
           organization_id: string;
           client_id: string | null;
+          client_label: string | null;
           title: string;
           kind: "visita" | "instalacao" | "manutencao" | "reuniao" | "outro";
           starts_at: string;
@@ -407,6 +408,7 @@ export interface Database {
           id?: string;
           organization_id: string;
           client_id?: string | null;
+          client_label?: string | null;
           title: string;
           kind?: "visita" | "instalacao" | "manutencao" | "reuniao" | "outro";
           starts_at: string;
@@ -425,6 +427,7 @@ export interface Database {
           id?: string;
           organization_id?: string;
           client_id?: string | null;
+          client_label?: string | null;
           title?: string;
           kind?: "visita" | "instalacao" | "manutencao" | "reuniao" | "outro";
           starts_at?: string;
@@ -1312,6 +1315,7 @@ export interface Database {
           organization_id: string;
           owner_user_id: string;
           client_id: string | null;
+          client_label: string | null;
           source_type:
             | "manual"
             | "appointment"
@@ -1325,6 +1329,7 @@ export interface Database {
           status: "pending" | "done" | "cancelled";
           origin: "web" | "system" | "whatsapp_agent";
           completed_at: string | null;
+          whatsapp_notify: boolean;
           created_by: string | null;
           updated_by: string | null;
           created_at: string;
@@ -1335,6 +1340,7 @@ export interface Database {
           organization_id: string;
           owner_user_id: string;
           client_id?: string | null;
+          client_label?: string | null;
           source_type?:
             | "manual"
             | "appointment"
@@ -1348,6 +1354,7 @@ export interface Database {
           status?: "pending" | "done" | "cancelled";
           origin?: "web" | "system" | "whatsapp_agent";
           completed_at?: string | null;
+          whatsapp_notify?: boolean;
           created_by?: string | null;
           updated_by?: string | null;
           created_at?: string;
@@ -1358,6 +1365,7 @@ export interface Database {
           organization_id?: string;
           owner_user_id?: string;
           client_id?: string | null;
+          client_label?: string | null;
           source_type?:
             | "manual"
             | "appointment"
@@ -1371,6 +1379,7 @@ export interface Database {
           status?: "pending" | "done" | "cancelled";
           origin?: "web" | "system" | "whatsapp_agent";
           completed_at?: string | null;
+          whatsapp_notify?: boolean;
           created_by?: string | null;
           updated_by?: string | null;
           created_at?: string;
@@ -1387,6 +1396,7 @@ export interface Database {
           timezone: string;
           quote_reminders_enabled: boolean;
           whatsapp_notifications_enabled: boolean;
+          reminder_lead_minutes: number;
           created_at: string;
           updated_at: string;
         };
@@ -1398,6 +1408,7 @@ export interface Database {
           timezone?: string;
           quote_reminders_enabled?: boolean;
           whatsapp_notifications_enabled?: boolean;
+          reminder_lead_minutes?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -1409,6 +1420,7 @@ export interface Database {
           timezone?: string;
           quote_reminders_enabled?: boolean;
           whatsapp_notifications_enabled?: boolean;
+          reminder_lead_minutes?: number;
           created_at?: string;
           updated_at?: string;
         };

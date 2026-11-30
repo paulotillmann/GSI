@@ -35,6 +35,17 @@ interface LembretesClientProps {
 
 const WEEKDAY_HEADERS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 
+const REMINDER_LEAD_OPTIONS = [
+  { value: 0, label: "No horário" },
+  { value: 5, label: "5 minutos antes" },
+  { value: 10, label: "10 minutos antes" },
+  { value: 15, label: "15 minutos antes" },
+  { value: 30, label: "30 minutos antes" },
+  { value: 60, label: "1 hora antes" },
+  { value: 120, label: "2 horas antes" },
+  { value: 1440, label: "1 dia antes" },
+];
+
 function getStatusTone(status: ReminderStatus, isOverdue: boolean) {
   if (status === "done") return "good" as const;
   if (status === "cancelled") return "bad" as const;
@@ -110,6 +121,9 @@ export function LembretesClient({
   );
   const [whatsappEnabled, setWhatsappEnabled] = useState(
     initialData.preferences.whatsappNotificationsEnabled,
+  );
+  const [reminderLeadMinutes, setReminderLeadMinutes] = useState(
+    initialData.preferences.reminderLeadMinutes,
   );
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [queueingSummary, setQueueingSummary] = useState(false);
@@ -361,6 +375,7 @@ export function LembretesClient({
           dailySummaryTime: dailyTime,
           quoteRemindersEnabled,
           whatsappNotificationsEnabled: whatsappEnabled,
+          reminderLeadMinutes,
         }),
       });
       const json = (await response.json().catch(() => ({}))) as {
@@ -1437,12 +1452,32 @@ export function LembretesClient({
                   Permitir alertas via WhatsApp
                 </div>
                 <div style={{ fontSize: "var(--fs-xs)", color: "var(--muted)" }}>
-                  Quando desativado, novos lembretes não entram na fila de envio
+                  Quando desativado, lembretes e compromissos não geram aviso no
                   WhatsApp.
                 </div>
               </div>
               <span className="toggle" aria-hidden="true" />
             </button>
+
+            <label className="field" style={{ maxWidth: 320 }}>
+              <span>Antecedência do aviso no WhatsApp</span>
+              <select
+                className="input"
+                value={reminderLeadMinutes}
+                onChange={(e) => setReminderLeadMinutes(Number(e.target.value))}
+                disabled={!whatsappEnabled}
+              >
+                {REMINDER_LEAD_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <span className="field__hint">
+                Vale para seus lembretes e para os compromissos da Agenda em que
+                você é criador ou responsável.
+              </span>
+            </label>
 
             <div style={{ display: "flex", justifyContent: "flex-end" }}>
               <button

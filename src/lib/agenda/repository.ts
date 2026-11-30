@@ -198,7 +198,8 @@ function buildAppointmentView(params: {
     id: row.id,
     organizationId: row.organization_id,
     clientId: row.client_id,
-    clientName: clientInfo?.displayName ?? null,
+    // Cliente livre (não cadastrado) registrado pelo agente WhatsApp fica em client_label
+    clientName: clientInfo?.displayName ?? row.client_label ?? null,
     clientContactName: clientInfo?.contactName ?? null,
     title: row.title,
     kind: row.kind,

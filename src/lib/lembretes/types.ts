@@ -57,6 +57,8 @@ export interface NotificationPreferencesView {
   timezone: string;
   quoteRemindersEnabled: boolean;
   whatsappNotificationsEnabled: boolean;
+  /** Antecedência do aviso no WhatsApp para lembretes e compromissos (minutos). */
+  reminderLeadMinutes: number;
   updatedAt: string | null;
 }
 

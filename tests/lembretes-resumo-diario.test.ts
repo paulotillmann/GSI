@@ -122,6 +122,22 @@ describe("SPEC-07 — Lembretes Pessoais, Preferências e Resumo Diário 07:00",
     ).toThrow(LembreteValidationError);
   });
 
+  it("antecedência do aviso no WhatsApp: padrão 30 min, configurável entre 0 e 1440", () => {
+    expect(validatePreferencesInput({}).reminderLeadMinutes).toBe(30);
+    expect(
+      validatePreferencesInput({ reminderLeadMinutes: 60 }).reminderLeadMinutes,
+    ).toBe(60);
+    expect(
+      validatePreferencesInput({ reminderLeadMinutes: 0 }).reminderLeadMinutes,
+    ).toBe(0);
+
+    for (const invalid of [-5, 1441, 12.5, "abc"]) {
+      expect(() =>
+        validatePreferencesInput({ reminderLeadMinutes: invalid }),
+      ).toThrow(LembreteValidationError);
+    }
+  });
+
   it("formata resumo diário conciso contemplando Agenda, CRM, Orçamentos e Lembretes pessoais", () => {
     const text = composeDailySummaryMessage({
       dateKey: "2026-11-17",
