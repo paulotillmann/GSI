@@ -1,8 +1,7 @@
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
 import { deflateSync, inflateSync } from "node:zlib";
 import { formatCurrencyBrl, formatDateTimeBr } from "@/lib/format/br";
 import { COMMERCIAL_COMPANY_PROFILE } from "@/lib/comercial/company-profile";
+import { EMBEDDED_LOGO_PNG_BASE64 } from "@/lib/comercial/embedded-logo-data";
 import {
   COMMERCIAL_ITEM_TYPE_LABELS,
   ORDER_STATUS_LABELS,
@@ -47,16 +46,7 @@ function loadEmbeddedLogoImage(): EmbeddedRgbImage | null {
   }
 
   try {
-    const absolutePath = path.resolve(
-      process.cwd(),
-      COMMERCIAL_COMPANY_PROFILE.logoFsRelativePath,
-    );
-    if (!existsSync(absolutePath)) {
-      cachedLogoImage = null;
-      return null;
-    }
-
-    const file = readFileSync(absolutePath);
+    const file = Buffer.from(EMBEDDED_LOGO_PNG_BASE64, "base64");
     const pngSignature = "89504e470d0a1a0a";
     if (file.length < 33 || file.subarray(0, 8).toString("hex") !== pngSignature) {
       cachedLogoImage = null;
