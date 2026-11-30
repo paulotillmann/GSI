@@ -15,9 +15,12 @@ import {
   resolveRouteNavigationMeta,
 } from "@/lib/navigation/modules";
 import {
+  addHoursToDateTimeLocal,
   buildCalendarPeriod,
+  computeRescheduledRange,
   getSaoPauloDateKey,
   getSaoPauloTimeKey,
+  isValidTimeKey,
   parseSaoPauloDateTimeToIso,
   stepAnchorDateKey,
   toSaoPauloDateTimeLocalInput,
@@ -104,6 +107,15 @@ describe("SPEC-04 — Agenda Multiusuário, Fuso Horário, Notificações e Segr
     const month = buildCalendarPeriod("month", "2026-11-18");
     expect(month.dayKeys.length % 7).toBe(0);
     expect(stepAnchorDateKey("month", "2026-11-18", 1)).toBe("2026-12-01");
+
+    expect(addHoursToDateTimeLocal("2026-11-30T14:30", 1)).toBe(
+      "2026-11-30T15:30",
+    );
+    expect(addHoursToDateTimeLocal("2026-11-30T23:30", 1)).toBe(
+      "2026-12-01T00:30",
+    );
+    expect(addHoursToDateTimeLocal("", 1)).toBe("");
+    expect(addHoursToDateTimeLocal("2026-02-30T10:00", 1)).toBe("");
   });
 
   it("valida título, término posterior ao início e deduplica múltiplos colaboradores atribuídos", () => {
@@ -621,6 +633,48 @@ describe("SPEC-04 — Agenda Multiusuário, Fuso Horário, Notificações e Segr
       p_limit: 100,
     });
     expect(result.map((c) => c.id)).toEqual(["c1", "c2"]);
+  });
+
+  it("calcula novo intervalo ao reagendar por arraste preservando duração original ou aplicando +1h padrão", () => {
+    expect(isValidTimeKey("14:30")).toBe(true);
+    expect(isValidTimeKey("24:00")).toBe(false);
+    expect(isValidTimeKey("09:60")).toBe(false);
+
+    // Duração original de 2 horas (09:00 -> 11:00) preservada ao mover para outro dia às 14:30
+    const preserved = computeRescheduledRange({
+      targetDateKey: "2026-12-04",
+      newStartTime: "14:30",
+      originalStartsAtIso: "2026-11-30T12:00:00.000Z", // 09:00 BRT
+      originalEndsAtIso: "2026-11-30T14:00:00.000Z", // 11:00 BRT
+    });
+    expect(preserved).not.toBeNull();
+    expect(preserved?.startsAtLocal).toBe("2026-12-04T14:30");
+    expect(preserved?.endsAtLocal).toBe("2026-12-04T16:30");
+    expect(preserved?.durationMinutes).toBe(120);
+    expect(preserved?.preservedOriginalDuration).toBe(true);
+
+    // Sem término original: aplica padrão de +1h (incluindo virada de dia 23:30 -> 00:30)
+    const fallbackPlusOneHour = computeRescheduledRange({
+      targetDateKey: "2026-11-30",
+      newStartTime: "23:30",
+      originalStartsAtIso: "2026-11-29T12:00:00.000Z",
+      originalEndsAtIso: null,
+    });
+    expect(fallbackPlusOneHour).not.toBeNull();
+    expect(fallbackPlusOneHour?.startsAtLocal).toBe("2026-11-30T23:30");
+    expect(fallbackPlusOneHour?.endsAtLocal).toBe("2026-12-01T00:30");
+    expect(fallbackPlusOneHour?.durationMinutes).toBe(60);
+    expect(fallbackPlusOneHour?.preservedOriginalDuration).toBe(false);
+
+    // Entradas inválidas retornam null
+    expect(
+      computeRescheduledRange({
+        targetDateKey: "2026-02-30",
+        newStartTime: "10:00",
+        originalStartsAtIso: "2026-11-29T12:00:00.000Z",
+        originalEndsAtIso: null,
+      }),
+    ).toBeNull();
   });
 });
 

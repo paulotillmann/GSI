@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+} from "react";
 import {
   APPOINTMENT_KIND_LABELS,
   APPOINTMENT_STATUS_LABELS,
@@ -24,6 +31,7 @@ import type { OutboxEnqueueResult } from "@/lib/agenda/notifications";
 import { EmptyState, StatusPill } from "@/components/ds/StatusStates";
 import { AppointmentFormModal } from "@/components/agenda/AppointmentFormModal";
 import { AppointmentDetailDrawer } from "@/components/agenda/AppointmentDetailDrawer";
+import { RescheduleAppointmentModal } from "@/components/agenda/RescheduleAppointmentModal";
 
 interface AgendaClientProps {
   initialData: AgendaListResponse;
@@ -113,6 +121,17 @@ export function AgendaClient({
   const [drawerDetail, setDrawerDetail] =
     useState<AppointmentDetailView | null>(null);
   const [drawerLoading, setDrawerLoading] = useState(false);
+
+  const [draggingAppointment, setDraggingAppointment] = useState<{
+    id: string;
+    sourceDayKey: string;
+  } | null>(null);
+  const [dragOverDayKey, setDragOverDayKey] = useState<string | null>(null);
+  const [pendingReschedule, setPendingReschedule] = useState<{
+    appointment: AppointmentView;
+    sourceDayKey: string;
+    targetDayKey: string;
+  } | null>(null);
 
   const [toast, setToast] = useState<{ text: string; warn?: boolean } | null>(
     null,
@@ -283,6 +302,93 @@ export function AgendaClient({
     notify(msg.text, msg.warn);
   }
 
+  async function handleRescheduledAppointment(result: {
+    appointment: AppointmentDetailView;
+    outboxResult: OutboxEnqueueResult;
+  }) {
+    setPendingReschedule(null);
+    await fetchAgenda({
+      view: viewMode,
+      anchor: anchorDateKey,
+      scope,
+      memberId: memberFilter,
+      status: statusFilter,
+    });
+    const newTime = getSaoPauloTimeKey(result.appointment.startsAt);
+    const msg = buildOutboxToastMessage(
+      `Compromisso "${result.appointment.title}" reagendado para ${newTime}.`,
+      result.outboxResult,
+    );
+    notify(msg.text, msg.warn);
+  }
+
+  function canDragAppointment(item: AppointmentView): boolean {
+    return item.canEdit && item.status === "scheduled";
+  }
+
+  function handleCardDragStart(
+    event: DragEvent<HTMLButtonElement>,
+    item: AppointmentView,
+    sourceDayKey: string,
+  ) {
+    if (!canDragAppointment(item)) {
+      event.preventDefault();
+      return;
+    }
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", item.id);
+    setDraggingAppointment({ id: item.id, sourceDayKey });
+  }
+
+  function handleCardDragEnd() {
+    setDraggingAppointment(null);
+    setDragOverDayKey(null);
+  }
+
+  function getDropZoneProps(targetDayKey: string) {
+    return {
+      onDragOver: (event: DragEvent<HTMLDivElement>) => {
+        if (!draggingAppointment) return;
+        if (draggingAppointment.sourceDayKey === targetDayKey) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        if (dragOverDayKey !== targetDayKey) {
+          setDragOverDayKey(targetDayKey);
+        }
+      },
+      onDragLeave: (event: DragEvent<HTMLDivElement>) => {
+        if (
+          dragOverDayKey === targetDayKey &&
+          !event.currentTarget.contains(event.relatedTarget as Node | null)
+        ) {
+          setDragOverDayKey(null);
+        }
+      },
+      onDrop: (event: DragEvent<HTMLDivElement>) => {
+        event.preventDefault();
+        const draggedId =
+          draggingAppointment?.id || event.dataTransfer.getData("text/plain");
+        setDraggingAppointment(null);
+        setDragOverDayKey(null);
+
+        if (!draggedId) return;
+        const found = data.items.find((it) => it.id === draggedId);
+        if (!found || !canDragAppointment(found)) return;
+
+        const sourceDayKey =
+          draggingAppointment?.sourceDayKey ??
+          getSaoPauloDateKey(found.startsAt);
+        if (sourceDayKey === targetDayKey) return;
+
+        setPendingReschedule({
+          appointment: found,
+          sourceDayKey,
+          targetDayKey,
+        });
+      },
+    };
+  }
+
   const itemsByDayKey = useMemo(() => {
     const map = new Map<string, AppointmentView[]>();
     for (const item of data.items) {
@@ -431,7 +537,8 @@ export function AgendaClient({
             return (
               <div
                 key={dayKey}
-                className={`cal-col ${isToday ? "is-today" : ""}`}
+                className={`cal-col ${isToday ? "is-today" : ""} ${dragOverDayKey === dayKey ? "is-over" : ""}`}
+                {...getDropZoneProps(dayKey)}
               >
                 <div className="cal-col__head">
                   <div>
@@ -462,313 +569,338 @@ export function AgendaClient({
                       Sem eventos
                     </span>
                   ) : (
-                    dayItems.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className={`cal-card ${item.status === "cancelled" ? "is-cancelled" : ""}`}
-                        onClick={() => openDetailDrawer(item.id)}
-                      >
-                        <div className="cal-card__top">
-                          <span>{getSaoPauloTimeKey(item.startsAt)}</span>
-                          <StatusPill tone={getStatusPillTone(item.status)}>
-                            {APPOINTMENT_STATUS_LABELS[item.status]}
-                          </StatusPill>
-                        </div>
-                        <div className="cal-card__title">{item.title}</div>
-                        <div className="cal-card__sub">
-                          {item.clientName ?? APPOINTMENT_KIND_LABELS[item.kind]}
-                        </div>
-                        <div className="cal-card__foot">
-                          <div className="av-stack">
-                            {item.assignees.slice(0, 3).map((a, idx) => (
-                              <span
-                                key={a.userId}
-                                className="av av--xs"
-                                title={a.name}
-                                style={{ background: `var(--h${idx % 6})` }}
-                              >
-                                {getInitials(a.name)}
-                              </span>
-                            ))}
+                    dayItems.map((item) => {
+                      const isDraggable = canDragAppointment(item);
+                        const isDragging = draggingAppointment?.id === item.id;
+                        return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          draggable={isDraggable}
+                          onDragStart={(event) =>
+                            handleCardDragStart(event, item, dayKey)
+                          }
+                          onDragEnd={handleCardDragEnd}
+                          className={`cal-card ${item.status === "cancelled" ? "is-cancelled" : ""} ${isDragging ? "is-dragging" : ""}`}
+                          onClick={() => openDetailDrawer(item.id)}
+                        >
+                          <div className="cal-card__top">
+                            <span>{getSaoPauloTimeKey(item.startsAt)}</span>
+                            <StatusPill tone={getStatusPillTone(item.status)}>
+                              {APPOINTMENT_STATUS_LABELS[item.status]}
+                            </StatusPill>
                           </div>
-                          {renderOutboxBadge(item)}
-                        </div>
-                      </button>
-                    ))
+                          <div className="cal-card__title">{item.title}</div>
+                          <div className="cal-card__sub">
+                            {item.clientName ?? APPOINTMENT_KIND_LABELS[item.kind]}
+                          </div>
+                          <div className="cal-card__foot">
+                            <div className="av-stack">
+                              {item.assignees.slice(0, 3).map((a, idx) => (
+                                <span
+                                  key={a.userId}
+                                  className="av av--xs"
+                                  title={a.name}
+                                  style={{ background: `var(--h${idx % 6})` }}
+                                >
+                                  {getInitials(a.name)}
+                                </span>
+                              ))}
+                            </div>
+                            {renderOutboxBadge(item)}
+                          </div>
+                        </button>
+                        );
+                    })
                   )}
-                </div>
+                      </div>
+              </div>
+                );
+          })}
               </div>
             );
-          })}
-        </div>
-      );
-    }
+          }
 
     // Visão Mês
     return (
-      <>
-        <div className="cal-month-head">
-          {WEEKDAY_HEADERS.map((wd) => (
-            <span key={wd}>{wd}</span>
-          ))}
-        </div>
-        <div className="cal-month">
-          {period.dayKeys.map((dayKey) => {
-            const isOutside = !dayKey.startsWith(activeMonthPrefix);
-            const isToday = dayKey === todayKey;
-            const dayItems = itemsByDayKey.get(dayKey) ?? [];
-            const visibleItems = dayItems.slice(0, 3);
-            const hiddenCount = dayItems.length - visibleItems.length;
+          <>
+            <div className="cal-month-head">
+              {WEEKDAY_HEADERS.map((wd) => (
+                <span key={wd}>{wd}</span>
+              ))}
+            </div>
+            <div className="cal-month">
+              {period.dayKeys.map((dayKey) => {
+                const isOutside = !dayKey.startsWith(activeMonthPrefix);
+                const isToday = dayKey === todayKey;
+                const dayItems = itemsByDayKey.get(dayKey) ?? [];
+                const visibleItems = dayItems.slice(0, 3);
+                const hiddenCount = dayItems.length - visibleItems.length;
 
-            return (
-              <div
-                key={dayKey}
-                className={`cal-cell ${isOutside ? "is-outside" : ""} ${isToday ? "is-today" : ""}`}
-              >
-                <div className="cal-cell__head">
+                return (
+                  <div
+                    key={dayKey}
+                    className={`cal-cell ${isOutside ? "is-outside" : ""} ${isToday ? "is-today" : ""} ${dragOverDayKey === dayKey ? "is-over" : ""}`}
+                    {...getDropZoneProps(dayKey)}
+                  >
+                    <div className="cal-cell__head">
+                      <button
+                        type="button"
+                        className="cal-cell__day"
+                        onClick={() => {
+                          setAnchorDateKey(dayKey);
+                          setViewMode("day");
+                        }}
+                        title="Abrir visão do dia"
+                      >
+                        {dayKey.slice(8, 10)}
+                      </button>
+                      {canCreate && !isOutside ? (
+                        <button
+                          type="button"
+                          className="ibtn ibtn--sm ibtn--flat"
+                          style={{ width: 24, height: 24 }}
+                          aria-label={`Novo compromisso em ${dayKey}`}
+                          onClick={() => openCreateForDate(dayKey)}
+                        >
+                          +
+                        </button>
+                      ) : null}
+                    </div>
+
+                    {visibleItems.map((item) => {
+                      const isDraggable = canDragAppointment(item);
+                      const isDragging = draggingAppointment?.id === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          draggable={isDraggable}
+                          onDragStart={(event) =>
+                            handleCardDragStart(event, item, dayKey)
+                          }
+                          onDragEnd={handleCardDragEnd}
+                          className={`cal-event ${item.status === "cancelled" ? "is-cancelled" : ""} ${isDragging ? "is-dragging" : ""}`}
+                          onClick={() => openDetailDrawer(item.id)}
+                          title={`${getSaoPauloTimeKey(item.startsAt)} — ${item.title}`}
+                        >
+                          {getSaoPauloTimeKey(item.startsAt)} {item.title}
+                        </button>
+                      );
+                    })}
+
+                    {hiddenCount > 0 ? (
+                      <button
+                        type="button"
+                        className="linkbtn"
+                        style={{ textAlign: "left", fontSize: 11 }}
+                        onClick={() => {
+                          setAnchorDateKey(dayKey);
+                          setViewMode("day");
+                        }}
+                      >
+                        +{hiddenCount} mais
+                      </button>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </>
+          );
+  }
+
+          return (
+          <div style={{ paddingTop: 14 }}>
+            <div className="phead">
+              <div className="phead__text">
+                <h1>Agenda</h1>
+                <p>
+                  {isAdmin
+                    ? "Agenda individual e visão completa da equipe técnica com avisos informativos por WhatsApp."
+                    : "Sua agenda individual de visitas e compromissos atribuídos."}
+                </p>
+              </div>
+
+              <div className="phead__actions">
+                {canCreate ? (
                   <button
                     type="button"
-                    className="cal-cell__day"
-                    onClick={() => {
-                      setAnchorDateKey(dayKey);
-                      setViewMode("day");
-                    }}
-                    title="Abrir visão do dia"
+                    className="btn btn--primary"
+                    onClick={() => openCreateForDate(anchorDateKey)}
                   >
-                    {dayKey.slice(8, 10)}
-                  </button>
-                  {canCreate && !isOutside ? (
-                    <button
-                      type="button"
-                      className="ibtn ibtn--sm ibtn--flat"
-                      style={{ width: 24, height: 24 }}
-                      aria-label={`Novo compromisso em ${dayKey}`}
-                      onClick={() => openCreateForDate(dayKey)}
-                    >
-                      +
-                    </button>
-                  ) : null}
-                </div>
-
-                {visibleItems.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`cal-event ${item.status === "cancelled" ? "is-cancelled" : ""}`}
-                    onClick={() => openDetailDrawer(item.id)}
-                    title={`${getSaoPauloTimeKey(item.startsAt)} — ${item.title}`}
-                  >
-                    {getSaoPauloTimeKey(item.startsAt)} {item.title}
-                  </button>
-                ))}
-
-                {hiddenCount > 0 ? (
-                  <button
-                    type="button"
-                    className="linkbtn"
-                    style={{ textAlign: "left", fontSize: 11 }}
-                    onClick={() => {
-                      setAnchorDateKey(dayKey);
-                      setViewMode("day");
-                    }}
-                  >
-                    +{hiddenCount} mais
+                    + Novo compromisso
                   </button>
                 ) : null}
               </div>
-            );
-          })}
-        </div>
-      </>
-    );
-  }
-
-  return (
-    <div style={{ paddingTop: 14 }}>
-      <div className="phead">
-        <div className="phead__text">
-          <h1>Agenda</h1>
-          <p>
-            {isAdmin
-              ? "Agenda individual e visão completa da equipe técnica com avisos informativos por WhatsApp."
-              : "Sua agenda individual de visitas e compromissos atribuídos."}
-          </p>
-        </div>
-
-        <div className="phead__actions">
-          {canCreate ? (
-            <button
-              type="button"
-              className="btn btn--primary"
-              onClick={() => openCreateForDate(anchorDateKey)}
-            >
-              + Novo compromisso
-            </button>
-          ) : null}
-        </div>
-      </div>
-
-      <section className="card">
-        <div className="cal-bar">
-          <div className="cal-bar__nav">
-            <button
-              type="button"
-              className="btn btn--sm"
-              onClick={() =>
-                setAnchorDateKey((prev) => stepAnchorDateKey(viewMode, prev, -1))
-              }
-            >
-              ← Anterior
-            </button>
-            <button
-              type="button"
-              className="btn btn--sm"
-              onClick={() => setAnchorDateKey(todayKey)}
-            >
-              Hoje
-            </button>
-            <button
-              type="button"
-              className="btn btn--sm"
-              onClick={() =>
-                setAnchorDateKey((prev) => stepAnchorDateKey(viewMode, prev, 1))
-              }
-            >
-              Próximo →
-            </button>
-            <span className="cal-bar__title">{period.titleLabel}</span>
-            {loading ? (
-              <span className="pill pill--plain">Atualizando...</span>
-            ) : null}
-          </div>
-
-          <div className="cal-bar__controls">
-            <div className="seg" role="group" aria-label="Modo de visualização">
-              {(
-                [
-                  ["day", "Dia"],
-                  ["week", "Semana"],
-                  ["month", "Mês"],
-                ] as const
-              ).map(([modeKey, label]) => (
-                <button
-                  key={modeKey}
-                  type="button"
-                  className="seg__btn"
-                  aria-pressed={viewMode === modeKey}
-                  onClick={() => {
-                    setPeriod(buildCalendarPeriod(modeKey, anchorDateKey));
-                    setViewMode(modeKey);
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
             </div>
 
-            {isAdmin ? (
-              <div className="seg" role="group" aria-label="Escopo da agenda">
-                <button
-                  type="button"
-                  className="seg__btn"
-                  aria-pressed={scope === "team"}
-                  onClick={() => setScope("team")}
-                >
-                  Equipe
-                </button>
-                <button
-                  type="button"
-                  className="seg__btn"
-                  aria-pressed={scope === "mine"}
-                  onClick={() => {
-                    setScope("mine");
-                    setMemberFilter("");
-                  }}
-                >
-                  Minha agenda
-                </button>
+            <section className="card">
+              <div className="cal-bar">
+                <div className="cal-bar__nav">
+                  <button
+                    type="button"
+                    className="btn btn--sm"
+                    onClick={() =>
+                      setAnchorDateKey((prev) => stepAnchorDateKey(viewMode, prev, -1))
+                    }
+                  >
+                    ← Anterior
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--sm"
+                    onClick={() => setAnchorDateKey(todayKey)}
+                  >
+                    Hoje
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--sm"
+                    onClick={() =>
+                      setAnchorDateKey((prev) => stepAnchorDateKey(viewMode, prev, 1))
+                    }
+                  >
+                    Próximo →
+                  </button>
+                  <span className="cal-bar__title">{period.titleLabel}</span>
+                  {loading ? (
+                    <span className="pill pill--plain">Atualizando...</span>
+                  ) : null}
+                </div>
+
+                <div className="cal-bar__controls">
+                  <div className="seg" role="group" aria-label="Modo de visualização">
+                    {(
+                      [
+                        ["day", "Dia"],
+                        ["week", "Semana"],
+                        ["month", "Mês"],
+                      ] as const
+                    ).map(([modeKey, label]) => (
+                      <button
+                        key={modeKey}
+                        type="button"
+                        className="seg__btn"
+                        aria-pressed={viewMode === modeKey}
+                        onClick={() => {
+                          setPeriod(buildCalendarPeriod(modeKey, anchorDateKey));
+                          setViewMode(modeKey);
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {isAdmin ? (
+                    <div className="seg" role="group" aria-label="Escopo da agenda">
+                      <button
+                        type="button"
+                        className="seg__btn"
+                        aria-pressed={scope === "team"}
+                        onClick={() => setScope("team")}
+                      >
+                        Equipe
+                      </button>
+                      <button
+                        type="button"
+                        className="seg__btn"
+                        aria-pressed={scope === "mine"}
+                        onClick={() => {
+                          setScope("mine");
+                          setMemberFilter("");
+                        }}
+                      >
+                        Minha agenda
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="toolbar" style={{ marginBottom: 14 }}>
+                <div className="chips" role="group" aria-label="Filtrar por situação">
+                  {(
+                    [
+                      ["all", "Todos"],
+                      ["scheduled", "Agendados"],
+                      ["completed", "Concluídos"],
+                      ["cancelled", "Cancelados"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className="chip"
+                      aria-pressed={statusFilter === key}
+                      onClick={() => setStatusFilter(key)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {isAdmin && scope === "team" ? (
+                  <select
+                    className="select select--sm"
+                    style={{ maxWidth: 260 }}
+                    value={memberFilter}
+                    onChange={(e) => setMemberFilter(e.target.value)}
+                    aria-label="Filtrar por colaborador"
+                  >
+                    <option value="">Todos os colaboradores</option>
+                    {data.members.map((m) => (
+                      <option key={m.userId} value={m.userId}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
+              </div>
+
+              {renderViewContent()}
+            </section>
+
+            <AppointmentFormModal
+              open={formOpen}
+              mode={formMode}
+              initialAppointment={editingDetail}
+              defaultDateKey={formDefaultDateKey}
+              currentUserId={currentUserId}
+              members={data.members}
+              onClose={() => {
+                setFormOpen(false);
+                setEditingDetail(null);
+              }}
+              onSaved={handleSavedAppointment}
+            />
+
+            <AppointmentDetailDrawer
+              appointment={drawerDetail}
+              loading={drawerLoading}
+              onClose={() => {
+                setDrawerDetail(null);
+                setDrawerLoading(false);
+              }}
+              onRequestEdit={handleEditFromDrawer}
+              onStatusUpdated={handleStatusUpdated}
+            />
+
+            <RescheduleAppointmentModal
+              pending={pendingReschedule}
+              onClose={() => setPendingReschedule(null)}
+              onRescheduled={handleRescheduledAppointment}
+            />
+
+            {toast ? (
+              <div className="toasts" role="status" aria-live="polite">
+                <div className={`toast ${toast.warn ? "is-warn" : ""}`}>
+                  <span>{toast.text}</span>
+                </div>
               </div>
             ) : null}
           </div>
-        </div>
-
-        <div className="toolbar" style={{ marginBottom: 14 }}>
-          <div className="chips" role="group" aria-label="Filtrar por situação">
-            {(
-              [
-                ["all", "Todos"],
-                ["scheduled", "Agendados"],
-                ["completed", "Concluídos"],
-                ["cancelled", "Cancelados"],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                className="chip"
-                aria-pressed={statusFilter === key}
-                onClick={() => setStatusFilter(key)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {isAdmin && scope === "team" ? (
-            <select
-              className="select select--sm"
-              style={{ maxWidth: 260 }}
-              value={memberFilter}
-              onChange={(e) => setMemberFilter(e.target.value)}
-              aria-label="Filtrar por colaborador"
-            >
-              <option value="">Todos os colaboradores</option>
-              {data.members.map((m) => (
-                <option key={m.userId} value={m.userId}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          ) : null}
-        </div>
-
-        {renderViewContent()}
-      </section>
-
-      <AppointmentFormModal
-        open={formOpen}
-        mode={formMode}
-        initialAppointment={editingDetail}
-        defaultDateKey={formDefaultDateKey}
-        currentUserId={currentUserId}
-        members={data.members}
-        onClose={() => {
-          setFormOpen(false);
-          setEditingDetail(null);
-        }}
-        onSaved={handleSavedAppointment}
-      />
-
-      <AppointmentDetailDrawer
-        appointment={drawerDetail}
-        loading={drawerLoading}
-        onClose={() => {
-          setDrawerDetail(null);
-          setDrawerLoading(false);
-        }}
-        onRequestEdit={handleEditFromDrawer}
-        onStatusUpdated={handleStatusUpdated}
-      />
-
-      {toast ? (
-        <div className="toasts" role="status" aria-live="polite">
-          <div className={`toast ${toast.warn ? "is-warn" : ""}`}>
-            <span>{toast.text}</span>
-          </div>
-        </div>
-      ) : null}
-    </div>
-  );
+          );
 }
 

@@ -17,7 +17,10 @@ import {
   type AppointmentStatus,
 } from "@/lib/agenda/types";
 import { filterAgendaClientsByPrefix } from "@/lib/agenda/client-search";
-import { toSaoPauloDateTimeLocalInput } from "@/lib/agenda/timezone";
+import {
+  addHoursToDateTimeLocal,
+  toSaoPauloDateTimeLocalInput,
+} from "@/lib/agenda/timezone";
 import type { OutboxEnqueueResult } from "@/lib/agenda/notifications";
 
 interface AppointmentFormModalProps {
@@ -72,9 +75,7 @@ function AppointmentFormDialogContent({
 
   const defaultEndLocal = isEdit
     ? toSaoPauloDateTimeLocalInput(initialAppointment?.endsAt)
-    : defaultDateKey
-      ? `${defaultDateKey}T10:00`
-      : "";
+    : addHoursToDateTimeLocal(defaultStartLocal, 1);
 
   const [title, setTitle] = useState(initialAppointment?.title ?? "");
   const [kind, setKind] = useState<AppointmentKind>(
@@ -292,6 +293,17 @@ function AppointmentFormDialogContent({
     clearError("assigneeIds");
   }
 
+  function handleStartsAtChange(nextStartsAt: string) {
+    setStartsAt(nextStartsAt);
+    clearError("startsAt");
+
+    const nextEndsAt = addHoursToDateTimeLocal(nextStartsAt, 1);
+    if (nextEndsAt) {
+      setEndsAt(nextEndsAt);
+      clearError("endsAt");
+    }
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
@@ -471,10 +483,7 @@ function AppointmentFormDialogContent({
                     className={`input ${fieldErrors.startsAt ? "is-bad" : ""}`}
                     type="datetime-local"
                     value={startsAt}
-                    onChange={(e) => {
-                      setStartsAt(e.target.value);
-                      clearError("startsAt");
-                    }}
+                    onChange={(e) => handleStartsAtChange(e.target.value)}
                   />
                   {fieldErrors.startsAt ? (
                     <small className="bad">{fieldErrors.startsAt}</small>

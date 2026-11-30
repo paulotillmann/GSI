@@ -2132,9 +2132,16 @@ svg {
   flex-direction: column;
   gap: 8px;
   min-height: 280px;
+  transition: box-shadow 140ms ease, background-color 140ms ease;
 }
 .cal-col.is-today {
   box-shadow: inset 0 0 0 1.5px var(--hl);
+}
+.cal-col.is-over {
+  background: var(--card);
+  box-shadow:
+    inset 0 0 0 2px var(--hl),
+    0 12px 26px -18px rgba(240, 84, 26, 0.45);
 }
 .cal-col__head {
   display: flex;
@@ -2180,6 +2187,13 @@ svg {
 }
 .cal-card:hover {
   box-shadow: inset 0 0 0 1.5px var(--ink-2);
+}
+.cal-card[draggable="true"] {
+  cursor: grab;
+}
+.cal-card.is-dragging {
+  opacity: 0.45;
+  cursor: grabbing;
 }
 .cal-card.is-cancelled {
   opacity: 0.6;
@@ -2256,12 +2270,20 @@ svg {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  transition: box-shadow 140ms ease, background-color 140ms ease, opacity 140ms ease;
 }
 .cal-cell.is-outside {
   opacity: 0.45;
 }
 .cal-cell.is-today {
   box-shadow: inset 0 0 0 1.5px var(--hl);
+}
+.cal-cell.is-over {
+  opacity: 1;
+  background: var(--card);
+  box-shadow:
+    inset 0 0 0 2px var(--hl),
+    0 10px 22px -16px rgba(240, 84, 26, 0.45);
 }
 .cal-cell__head {
   display: flex;
@@ -2296,6 +2318,13 @@ svg {
 }
 .cal-event:hover {
   box-shadow: inset 0 0 0 1.5px var(--ink-2);
+}
+.cal-event[draggable="true"] {
+  cursor: grab;
+}
+.cal-event.is-dragging {
+  opacity: 0.45;
+  cursor: grabbing;
 }
 .cal-event.is-cancelled {
   opacity: 0.55;

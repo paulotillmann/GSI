@@ -5,6 +5,7 @@ import { AppError } from "@/lib/errors/app-error";
 import { requireAgendaSession, toAgendaErrorResponse } from "@/lib/agenda/http";
 import {
   getAppointmentDetail,
+  rescheduleAppointment,
   updateAppointment,
   updateAppointmentStatusOnly,
 } from "@/lib/agenda/repository";
@@ -74,6 +75,25 @@ export async function PATCH(
         nextStatus as AppointmentStatus,
         cancelReason,
       );
+
+      return NextResponse.json({
+        ok: true,
+        appointment: result.appointment,
+        outboxResult: result.outboxResult,
+        changed: result.changed,
+      });
+    }
+
+    if (body.action === "reschedule") {
+      const targetDateKey =
+        typeof body.targetDateKey === "string" ? body.targetDateKey.trim() : "";
+      const newStartTime =
+        typeof body.newStartTime === "string" ? body.newStartTime.trim() : "";
+
+      const result = await rescheduleAppointment(supabase, ctx, id, {
+        targetDateKey,
+        newStartTime,
+      });
 
       return NextResponse.json({
         ok: true,

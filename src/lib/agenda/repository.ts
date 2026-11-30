@@ -4,6 +4,7 @@ import type { ServerSessionContext } from "@/lib/auth/server-context";
 import { hasModulePermission } from "@/lib/auth/guards";
 import { AppError } from "@/lib/errors/app-error";
 import type { ValidatedAppointmentInput } from "@/lib/agenda/validators";
+import { computeRescheduledRange } from "@/lib/agenda/timezone";
 import { filterAgendaClientsByPrefix } from "@/lib/agenda/client-search";
 import {
   computeAppointmentPayloadHash,
@@ -1062,6 +1063,66 @@ export async function updateAppointmentStatusOnly(
     status: nextStatus,
     cancelReason: cancelReason ?? existing.cancelReason,
   });
+}
+
+export async function rescheduleAppointment(
+  supabase: SupabaseClient<Database>,
+  ctx: ServerSessionContext,
+  appointmentId: string,
+  params: {
+    targetDateKey: string;
+    newStartTime: string;
+  },
+  adapter: WhatsAppOutboxAdapter = queuedSpec04OutboxAdapter,
+): Promise<{
+  appointment: AppointmentDetailView;
+  outboxResult: OutboxEnqueueResult;
+  changed: boolean;
+}> {
+  const existing = await getAppointmentDetail(supabase, ctx, appointmentId);
+  if (!existing) {
+    throw new AppError("NOT_FOUND", "Compromisso não encontrado ou sem acesso.");
+  }
+
+  if (existing.status !== "scheduled") {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "Apenas compromissos agendados podem ser movidos de dia.",
+    );
+  }
+
+  const range = computeRescheduledRange({
+    targetDateKey: params.targetDateKey,
+    newStartTime: params.newStartTime,
+    originalStartsAtIso: existing.startsAt,
+    originalEndsAtIso: existing.endsAt,
+  });
+
+  if (!range) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "Informe uma data de destino e um horário válido (HH:mm).",
+    );
+  }
+
+  return updateAppointment(
+    supabase,
+    ctx,
+    appointmentId,
+    {
+      title: existing.title,
+      kind: existing.kind,
+      clientId: existing.clientId,
+      startsAt: range.startsAtIso,
+      endsAt: range.endsAtIso,
+      address: existing.address,
+      description: existing.description,
+      assigneeIds: existing.assignees.map((a) => a.userId),
+      status: existing.status,
+      cancelReason: existing.cancelReason,
+    },
+    adapter,
+  );
 }
 
 export function buildValidatedDefaults(kind?: AppointmentKind, status?: AppointmentStatus) {

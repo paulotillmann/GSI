@@ -136,6 +136,121 @@ export function toSaoPauloDateTimeLocalInput(iso: string | null | undefined): st
 }
 
 /**
+ * Soma horas a um valor de `<input type="datetime-local">` ("YYYY-MM-DDTHH:mm")
+ * preservando o calendário civil sem drift de fuso horário local.
+ */
+export function addHoursToDateTimeLocal(
+  dateTimeLocal: string,
+  hours = 1,
+): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(
+    dateTimeLocal.trim(),
+  );
+  if (!match) return "";
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+
+  const base = new Date(Date.UTC(year, month - 1, day, hour, minute, 0, 0));
+  if (
+    Number.isNaN(base.getTime()) ||
+    base.getUTCFullYear() !== year ||
+    base.getUTCMonth() !== month - 1 ||
+    base.getUTCDate() !== day ||
+    base.getUTCHours() !== hour ||
+    base.getUTCMinutes() !== minute
+  ) {
+    return "";
+  }
+
+  const shifted = new Date(base.getTime() + hours * 60 * 60 * 1000);
+  const yy = String(shifted.getUTCFullYear()).padStart(4, "0");
+  const mm = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(shifted.getUTCDate()).padStart(2, "0");
+  const hh = String(shifted.getUTCHours()).padStart(2, "0");
+  const min = String(shifted.getUTCMinutes()).padStart(2, "0");
+  return `${yy}-${mm}-${dd}T${hh}:${min}`;
+}
+
+export function isValidTimeKey(value: string): boolean {
+  if (!/^\d{2}:\d{2}$/.test(value)) return false;
+  const [hh, mm] = value.split(":").map(Number);
+  return hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59;
+}
+
+export interface RescheduledRangeResult {
+  startsAtIso: string;
+  endsAtIso: string;
+  startsAtLocal: string;
+  endsAtLocal: string;
+  durationMinutes: number;
+  preservedOriginalDuration: boolean;
+}
+
+/**
+ * Calcula o novo intervalo de início e término ao mover um compromisso para `targetDateKey`
+ * com `newStartTime` ("HH:mm") em America/Sao_Paulo.
+ * Preserva a duração original quando válida; caso contrário aplica 1 hora padrão.
+ */
+export function computeRescheduledRange(params: {
+  targetDateKey: string;
+  newStartTime: string;
+  originalStartsAtIso: string;
+  originalEndsAtIso: string | null | undefined;
+}): RescheduledRangeResult | null {
+  const dateKey = params.targetDateKey.trim();
+  const timeKey = params.newStartTime.trim();
+  if (!isValidDateKey(dateKey) || !isValidTimeKey(timeKey)) {
+    return null;
+  }
+
+  const startsAtLocal = `${dateKey}T${timeKey}`;
+  const startsAtIso = parseSaoPauloDateTimeToIso(startsAtLocal);
+  if (!startsAtIso) {
+    return null;
+  }
+
+  const origStartMs = new Date(params.originalStartsAtIso).getTime();
+  const origEndMs = params.originalEndsAtIso
+    ? new Date(params.originalEndsAtIso).getTime()
+    : Number.NaN;
+
+  const hasValidOriginalDuration =
+    !Number.isNaN(origStartMs) &&
+    !Number.isNaN(origEndMs) &&
+    origEndMs > origStartMs;
+
+  const durationMs = hasValidOriginalDuration
+    ? origEndMs - origStartMs
+    : 60 * 60 * 1000;
+
+  const endsAtDate = new Date(new Date(startsAtIso).getTime() + durationMs);
+  const endsAtIso = endsAtDate.toISOString();
+  const endsAtLocal = toSaoPauloDateTimeLocalInput(endsAtIso);
+
+  return {
+    startsAtIso,
+    endsAtIso,
+    startsAtLocal,
+    endsAtLocal,
+    durationMinutes: Math.round(durationMs / 60_000),
+    preservedOriginalDuration: hasValidOriginalDuration,
+  };
+}
+
+/**
+ * Formata uma chave "YYYY-MM-DD" em rótulo completo pt-BR (ex.: "segunda-feira, 30 de novembro de 2026").
+ */
+export function formatDateKeyFullBr(dateKey: string): string {
+  if (!isValidDateKey(dateKey)) return dateKey;
+  const date = new Date(`${dateKey}T12:00:00${SAO_PAULO_OFFSET}`);
+  return fullDayFormatter.format(date);
+}
+
+/**
  * Constrói início/fim em ISO UTC de uma chave "YYYY-MM-DD" no fuso America/Sao_Paulo.
  */
 export function getSaoPauloDayBounds(dateKey: string): {
