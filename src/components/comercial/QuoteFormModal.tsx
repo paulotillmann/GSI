@@ -10,7 +10,13 @@ import {
 import { formatCurrencyBrl } from "@/lib/format/br";
 import type { ClientSummaryOption } from "@/lib/crm/types";
 import type { CatalogSelectOption } from "@/lib/catalogo/types";
+import type { ClientNoteView } from "@/lib/notas/types";
 import { filterCommercialClientsByQuery } from "@/lib/comercial/client-search";
+import {
+  appendNoteContentToQuoteNotes,
+  QUOTE_NOTES_MAX_LENGTH,
+  resolveClientNoteContent,
+} from "@/lib/comercial/quote-client-notes";
 import {
   computeCommercialDocumentTotals,
   type RawCommercialLineInput,
@@ -24,6 +30,7 @@ import {
   type EditableCommercialLine,
 } from "@/components/comercial/CommercialItemsComposer";
 import { CommercialCompanyHeader } from "@/components/comercial/CommercialCompanyHeader";
+import { QuoteClientNotesPicker } from "@/components/comercial/QuoteClientNotesPicker";
 
 interface QuoteFormModalProps {
   open: boolean;
@@ -31,6 +38,7 @@ interface QuoteFormModalProps {
   quote?: QuoteDetailView | null;
   clients: ClientSummaryOption[];
   catalogItems: CatalogSelectOption[];
+  canViewClientNotes?: boolean;
   onClose: () => void;
   onSaved: (quote: QuoteDetailView, mode: "create" | "edit") => void;
 }
@@ -68,6 +76,7 @@ export function QuoteFormModal({
   quote,
   clients,
   catalogItems,
+  canViewClientNotes = false,
   onClose,
   onSaved,
 }: QuoteFormModalProps) {
@@ -84,6 +93,8 @@ export function QuoteFormModal({
 
   const comboboxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const notesTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const notesNoticeTimerRef = useRef<number | null>(null);
 
   const [validUntil, setValidUntil] = useState(() =>
     mode === "edit" && quote ? quote.validUntil : getDefaultValidUntilIso(7),
@@ -95,6 +106,9 @@ export function QuoteFormModal({
   );
   const [notes, setNotes] = useState(() =>
     mode === "edit" && quote ? (quote.notes ?? "") : "",
+  );
+  const [notesInsertedNotice, setNotesInsertedNotice] = useState<string | null>(
+    null,
   );
   const [lines, setLines] = useState<EditableCommercialLine[]>(() =>
     buildInitialQuoteLines(mode, quote),
@@ -151,6 +165,14 @@ export function QuoteFormModal({
     document.addEventListener("mousedown", handleOutsideMouseDown);
     return () =>
       document.removeEventListener("mousedown", handleOutsideMouseDown);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (notesNoticeTimerRef.current !== null) {
+        window.clearTimeout(notesNoticeTimerRef.current);
+      }
+    };
   }, []);
 
   const filteredClients = useMemo(() => {
@@ -277,6 +299,16 @@ export function QuoteFormModal({
       return;
     }
 
+    const trimmedNotesLen = notes.trim().length;
+    if (trimmedNotesLen > QUOTE_NOTES_MAX_LENGTH) {
+      const excess = trimmedNotesLen - QUOTE_NOTES_MAX_LENGTH;
+      setFieldErrors({
+        notes: `As observações ultrapassam o limite de ${QUOTE_NOTES_MAX_LENGTH.toLocaleString("pt-BR")} caracteres em ${excess.toLocaleString("pt-BR")} ${excess === 1 ? "caractere" : "caracteres"}.`,
+      });
+      notesTextareaRef.current?.focus();
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -332,6 +364,44 @@ export function QuoteFormModal({
       setSubmitting(false);
     }
   }
+
+  function handleSelectClientNote(note: ClientNoteView) {
+    const { text } = resolveClientNoteContent(note);
+    if (!text) return;
+
+    const nextNotes = appendNoteContentToQuoteNotes(notes, text);
+    setNotes(nextNotes);
+    setFieldErrors((prev) => {
+      if (!prev.notes) return prev;
+      const copy = { ...prev };
+      delete copy.notes;
+      return copy;
+    });
+
+    setNotesInsertedNotice("Nota inserida nas observações.");
+    if (notesNoticeTimerRef.current !== null) {
+      window.clearTimeout(notesNoticeTimerRef.current);
+    }
+    notesNoticeTimerRef.current = window.setTimeout(() => {
+      setNotesInsertedNotice(null);
+      notesNoticeTimerRef.current = null;
+    }, 3500);
+
+    window.requestAnimationFrame(() => {
+      const el = notesTextareaRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+      el.scrollTop = el.scrollHeight;
+    });
+  }
+
+  const trimmedNotesLength = notes.trim().length;
+  const notesOverLimit = trimmedNotesLength > QUOTE_NOTES_MAX_LENGTH;
+  const notesExcessChars = Math.max(
+    0,
+    trimmedNotesLength - QUOTE_NOTES_MAX_LENGTH,
+  );
 
   return (
     <>
@@ -546,15 +616,78 @@ export function QuoteFormModal({
               />
 
               <div className="quote-summary-grid">
-                <label className="field quote-summary-grid__notes">
-                  <span>Observações da proposta (opcional)</span>
+                <div className="field quote-summary-grid__notes">
+                  <div className="quote-notes-head">
+                    <label
+                      htmlFor="quote-notes-textarea"
+                      className="quote-notes-head__label"
+                    >
+                      Observações da proposta (opcional)
+                    </label>
+                    {canViewClientNotes ? (
+                      <QuoteClientNotesPicker
+                        clientId={clientId}
+                        clientName={clientId ? clientSearch : undefined}
+                        onSelectNote={handleSelectClientNote}
+                        disabled={submitting}
+                      />
+                    ) : null}
+                  </div>
                   <textarea
-                    className="textarea"
+                    id="quote-notes-textarea"
+                    ref={notesTextareaRef}
+                    className={`textarea ${notesOverLimit || fieldErrors.notes ? "is-bad" : ""}`}
                     value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
+                    onChange={(e) => {
+                      setNotes(e.target.value);
+                      if (fieldErrors.notes) {
+                        setFieldErrors((prev) => {
+                          if (!prev.notes) return prev;
+                          const copy = { ...prev };
+                          delete copy.notes;
+                          return copy;
+                        });
+                      }
+                    }}
                     placeholder="Escopo técnico, materiais inclusos ou condições comerciais observadas..."
                   />
-                </label>
+                  <div className="quote-notes-foot">
+                    <div className="quote-notes-foot__status">
+                      {notesOverLimit ? (
+                        <small className="bad" role="alert">
+                          Limite excedido em{" "}
+                          {notesExcessChars.toLocaleString("pt-BR")}{" "}
+                          {notesExcessChars === 1 ? "caractere" : "caracteres"}.
+                          Reduza o texto antes de salvar.
+                        </small>
+                      ) : fieldErrors.notes ? (
+                        <small className="bad" role="alert">
+                          {fieldErrors.notes}
+                        </small>
+                      ) : notesInsertedNotice ? (
+                        <small className="quote-notes-foot__ok" role="status">
+                          {notesInsertedNotice}
+                        </small>
+                      ) : canViewClientNotes && !clientId ? (
+                        <small className="muted">
+                          Selecione um cliente para consultar as notas salvas.
+                        </small>
+                      ) : null}
+                    </div>
+                    <small
+                      className={`quote-notes-foot__counter ${
+                        notesOverLimit
+                          ? "is-bad"
+                          : trimmedNotesLength >= 3600
+                            ? "is-warn"
+                            : ""
+                      }`}
+                    >
+                      {trimmedNotesLength.toLocaleString("pt-BR")} /{" "}
+                      {QUOTE_NOTES_MAX_LENGTH.toLocaleString("pt-BR")}
+                    </small>
+                  </div>
+                </div>
 
                 <div className="quote-summary-grid__totals">
                   <div className="formgrid">

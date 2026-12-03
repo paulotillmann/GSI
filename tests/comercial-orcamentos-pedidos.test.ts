@@ -39,6 +39,14 @@ import { convertQuoteToOrder, transitionQuoteStatus } from "@/lib/comercial/repo
 import { filterCommercialClientsByQuery } from "@/lib/comercial/client-search";
 import { filterCatalogItemsByQuery } from "@/lib/comercial/catalog-search";
 import {
+  appendNoteContentToQuoteNotes,
+  buildClientNotePreview,
+  filterClientNotesForPicker,
+  QUOTE_NOTES_MAX_LENGTH,
+  resolveClientNoteContent,
+} from "@/lib/comercial/quote-client-notes";
+import type { ClientNoteView } from "@/lib/notas/types";
+import {
   buildDefaultQuoteWhatsappCaption,
   resolveInitialClientWhatsapp,
   validateSendQuoteWhatsappInput,
@@ -736,5 +744,94 @@ describe("SPEC-06 — Motor Decimal, Validade, Conversão e PDF Comercial", () =
     });
     expect(sendRes.ok).toBe(true);
     expect(sendRes.externalMessageId).toBe("msg-pdf-01");
+  });
+
+  it("resolve conteúdo da nota do cliente (Resumo com fallback para Transcrição), acrescenta às observações e valida limite de 4.000 caracteres", () => {
+    const noteWithSummary: ClientNoteView = {
+      id: "note-1",
+      clientId: CLIENT_ID,
+      clientName: "Indústria Alpha",
+      authorId: "user-1",
+      authorName: "Carlos",
+      source: "web",
+      title: "Vistoria técnica QGBT",
+      transcriptionText: "Transcrição longa da visita técnica.",
+      summaryText: "  - Trocar disjuntor geral 200A\n- Revisar barramento  ",
+      createdAt: "2026-11-20T14:00:00Z",
+      updatedAt: "2026-11-20T14:00:00Z",
+    };
+
+    const noteWithoutSummary: ClientNoteView = {
+      ...noteWithSummary,
+      id: "note-2",
+      source: "whatsapp",
+      title: "Solicitação via WhatsApp",
+      summaryText: "   ",
+      transcriptionText: "  Incluir ponto extra 220V na cozinha industrial.  ",
+    };
+
+    expect(resolveClientNoteContent(noteWithSummary)).toEqual({
+      text: "- Trocar disjuntor geral 200A\n- Revisar barramento",
+      origin: "summary",
+    });
+
+    expect(resolveClientNoteContent(noteWithoutSummary)).toEqual({
+      text: "Incluir ponto extra 220V na cozinha industrial.",
+      origin: "transcription",
+    });
+
+    // Colagem sem título: preenche diretamente quando vazio e acrescenta com linha em branco quando já há texto
+    const firstPaste = appendNoteContentToQuoteNotes(
+      "",
+      resolveClientNoteContent(noteWithSummary).text,
+    );
+    expect(firstPaste).toBe(
+      "- Trocar disjuntor geral 200A\n- Revisar barramento",
+    );
+    expect(firstPaste).not.toContain("Vistoria técnica QGBT");
+
+    const secondPaste = appendNoteContentToQuoteNotes(
+      `${firstPaste}   \n`,
+      resolveClientNoteContent(noteWithoutSummary).text,
+    );
+    expect(secondPaste).toBe(
+      "- Trocar disjuntor geral 200A\n- Revisar barramento\n\nIncluir ponto extra 220V na cozinha industrial.",
+    );
+
+    expect(buildClientNotePreview(noteWithSummary, 30)).toBe(
+      "- Trocar disjuntor geral 20...",
+    );
+
+    expect(
+      filterClientNotesForPicker(
+        [noteWithSummary, noteWithoutSummary],
+        "solicitacao",
+      ).map((n) => n.id),
+    ).toEqual(["note-2"]);
+
+    expect(
+      filterClientNotesForPicker(
+        [noteWithSummary, noteWithoutSummary],
+        "barramento",
+      ).map((n) => n.id),
+    ).toEqual(["note-1"]);
+
+    // Validação explícita do limite de 4.000 caracteres sem truncamento silencioso
+    expect(() =>
+      validateQuotePayload({
+        clientId: CLIENT_ID,
+        validUntil: "2026-11-23",
+        notes: "A".repeat(QUOTE_NOTES_MAX_LENGTH + 1),
+        items: [
+          {
+            itemType: "servico",
+            descriptionSnapshot: "Revisão elétrica",
+            unitSnapshot: "serviço",
+            qty: "1",
+            unitPrice: "250,00",
+          },
+        ],
+      }),
+    ).toThrow(CommercialValidationError);
   });
 });

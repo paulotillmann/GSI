@@ -99,6 +99,7 @@ describe("Guardas de permissão e configuração Supabase", () => {
         orcamentos: { moduleKey: "orcamentos", canView: true, canCreate: true, canEdit: true, canDelete: false },
         notas: { moduleKey: "notas", canView: true, canCreate: true, canEdit: false, canDelete: false },
         lembretes: { moduleKey: "lembretes", canView: true, canCreate: true, canEdit: true, canDelete: false },
+        diario_trabalho: { moduleKey: "diario_trabalho", canView: true, canCreate: true, canEdit: true, canDelete: false },
         financeiro: { moduleKey: "financeiro", canView: false, canCreate: false, canEdit: false, canDelete: false },
         configuracoes: { moduleKey: "configuracoes", canView: true, canCreate: true, canEdit: true, canDelete: true },
       },

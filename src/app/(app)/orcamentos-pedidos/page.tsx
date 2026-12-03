@@ -70,6 +70,10 @@ export default async function OrcamentosPedidosPage({
       initialCatalogItems={initialCatalogItems}
       canCreate={hasModulePermission(ctx, "orcamentos", "create")}
       canEdit={hasModulePermission(ctx, "orcamentos", "edit")}
+      canViewClientNotes={
+        hasModulePermission(ctx, "notas", "view") &&
+        hasModulePermission(ctx, "crm", "view")
+      }
       initialActiveQuote={initialActiveQuote}
       initialActiveOrder={initialActiveOrder}
     />

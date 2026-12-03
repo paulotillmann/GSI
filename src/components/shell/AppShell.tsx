@@ -237,7 +237,7 @@ export function AppShell({
                   const active = isNavItemActive(activeNavPathname, item.href);
                   return (
                     <Link
-                      key={item.moduleKey}
+                      key={item.href}
                       href={item.href}
                       prefetch={false}
                       className="snav__item"
@@ -245,7 +245,7 @@ export function AppShell({
                       aria-current={active ? "page" : undefined}
                       title={item.label}
                     >
-                      <ModuleIcon moduleKey={item.moduleKey} />
+                      <ModuleIcon moduleKey={item.iconKey ?? item.moduleKey} />
                       <span className="snav__label">{item.label}</span>
                     </Link>
                   );
@@ -309,13 +309,13 @@ export function AppShell({
           const active = isNavItemActive(activeNavPathname, item.href);
           return (
             <Link
-              key={item.moduleKey}
+              key={item.href}
               href={item.href}
               prefetch={false}
               onClick={(event) => handleMenuClick(item.href, event)}
               aria-current={active ? "page" : undefined}
             >
-              <ModuleIcon moduleKey={item.moduleKey} />
+              <ModuleIcon moduleKey={item.iconKey ?? item.moduleKey} />
               <span>{item.shortLabel}</span>
             </Link>
           );
@@ -374,7 +374,7 @@ export function AppShell({
                   const active = isNavItemActive(activeNavPathname, item.href);
                   return (
                     <Link
-                      key={item.moduleKey}
+                      key={item.href}
                       href={item.href}
                       prefetch={false}
                       className="btn"
@@ -397,7 +397,7 @@ export function AppShell({
                           gap: 10,
                         }}
                       >
-                        <ModuleIcon moduleKey={item.moduleKey} />
+                        <ModuleIcon moduleKey={item.iconKey ?? item.moduleKey} />
                         <span>{item.label}</span>
                       </span>
                       {item.futureSpecLabel ? (

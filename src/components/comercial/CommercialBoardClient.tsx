@@ -28,6 +28,7 @@ interface CommercialBoardClientProps {
   initialCatalogItems: CatalogSelectOption[];
   canCreate: boolean;
   canEdit: boolean;
+  canViewClientNotes: boolean;
   initialActiveQuote?: QuoteDetailView | null;
   initialActiveOrder?: OrderDetailView | null;
 }
@@ -79,6 +80,7 @@ export function CommercialBoardClient({
   initialCatalogItems,
   canCreate,
   canEdit,
+  canViewClientNotes,
   initialActiveQuote = null,
   initialActiveOrder = null,
 }: CommercialBoardClientProps) {
@@ -1054,6 +1056,7 @@ export function CommercialBoardClient({
         quote={editingQuote}
         clients={clients}
         catalogItems={catalogItems}
+        canViewClientNotes={canViewClientNotes}
         onClose={() => setQuoteModalOpen(false)}
         onSaved={async (savedQuote, savedMode) => {
           setQuoteModalOpen(false);

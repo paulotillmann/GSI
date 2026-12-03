@@ -13,12 +13,12 @@ import {
   type QuoteDetailView,
 } from "@/lib/comercial/types";
 
-const PAGE_WIDTH = 595; // A4 pt
-const PAGE_HEIGHT = 842; // A4 pt
-const MARGIN_X = 40;
-const CONTENT_WIDTH = PAGE_WIDTH - MARGIN_X * 2; // 515pt
+export const PAGE_WIDTH = 595; // A4 pt
+export const PAGE_HEIGHT = 842; // A4 pt
+export const MARGIN_X = 40;
+export const CONTENT_WIDTH = PAGE_WIDTH - MARGIN_X * 2; // 515pt
 
-interface EmbeddedRgbImage {
+export interface EmbeddedRgbImage {
   width: number;
   height: number;
   compressedRgb: Buffer;
@@ -40,7 +40,7 @@ function paethPredictor(a: number, b: number, c: number): number {
  * Decodifica PNG não entrelaçado (RGB ou RGBA 8-bit) e compõe sobre fundo claro
  * do cabeçalho (#f5f5f5) para incorporação nativa como XObject RGB no PDF 1.4.
  */
-function loadEmbeddedLogoImage(): EmbeddedRgbImage | null {
+export function loadEmbeddedLogoImage(): EmbeddedRgbImage | null {
   if (cachedLogoImage !== undefined) {
     return cachedLogoImage;
   }
@@ -238,7 +238,7 @@ function formatQtyBr(qty: number): string {
   }).format(qty);
 }
 
-function wrapText(text: string, maxCharsPerLine: number): string[] {
+export function wrapText(text: string, maxCharsPerLine: number): string[] {
   const normalized = text.replace(/\r\n/g, "\n").trim();
   if (!normalized) return [];
   const paragraphs = normalized.split("\n");
@@ -388,7 +388,7 @@ function measureHelveticaWidth(
   return units * size;
 }
 
-class PdfCanvas {
+export class PdfCanvas {
   private pages: string[][] = [[]];
 
   private get current(): string[] {
@@ -405,6 +405,31 @@ class PdfCanvas {
 
   getPageStream(index: number): string {
     return this.pages[index].join("\n");
+  }
+
+  drawTextOnPage(
+    pageIndex: number,
+    text: string,
+    x: number,
+    yTop: number,
+    style: PdfTextStyle = {},
+  ): void {
+    const target = this.pages[pageIndex];
+    if (!target) return;
+    const font = style.font ?? "F1";
+    const size = style.size ?? 10;
+    const yBaseline = PAGE_HEIGHT - yTop - size * 0.82;
+    const finalX =
+      style.align === "right"
+        ? x - measureHelveticaWidth(text, size, font)
+        : x;
+    const colorCmd = style.rgb
+      ? `${style.rgb.join(" ")} rg`
+      : `${(style.gray ?? 0.08).toFixed(2)} g`;
+
+    target.push(
+      `BT /${font} ${size.toFixed(1)} Tf ${colorCmd} 1 0 0 1 ${finalX.toFixed(2)} ${yBaseline.toFixed(2)} Tm ${encodeWinAnsiPdfLiteral(text)} Tj ET`,
+    );
   }
 
   drawRect(
@@ -864,6 +889,13 @@ function buildCommercialDocumentPdf(doc: CommercialPdfDocumentInput): Buffer {
     });
   }
 
+  return serializePdf14Document(canvas, logoImage);
+}
+
+export function serializePdf14Document(
+  canvas: PdfCanvas,
+  logoImage: EmbeddedRgbImage | null,
+): Buffer {
   // Montagem binária PDF 1.4 com xref exata
   const objectBuffers: Buffer[] = [];
   // 1: Catalog, 2: Pages, 3: Helvetica, 4: Helvetica-Bold, (5: Im1 opcional), depois Page + Content

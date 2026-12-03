@@ -15,6 +15,7 @@ export const MODULES = [
   "orcamentos",
   "notas",
   "lembretes",
+  "diario_trabalho",
   "financeiro",
   "configuracoes",
 ] as const;

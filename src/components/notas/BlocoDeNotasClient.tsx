@@ -11,7 +11,9 @@ import {
   type NotasDashboardData,
 } from "@/lib/notas/types";
 import { NOTE_TITLE_MAX_LENGTH } from "@/lib/notas/validators";
+import { insertTextAtCursor } from "@/lib/notas/text-insert";
 import { EmptyState, StatusPill } from "@/components/ds/StatusStates";
+import { DictationRulesButton } from "./DictationRulesButton";
 
 interface BlocoDeNotasClientProps {
   initialData: NotasDashboardData;
@@ -95,6 +97,9 @@ export function BlocoDeNotasClient({
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const summaryTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  // Última posição do cursor no campo Resumo; null até o usuário clicar nele.
+  const summaryCursorRef = useRef<number | null>(null);
 
   function notify(text: string, warn = false) {
     setToast({ text, warn });
@@ -216,10 +221,14 @@ export function BlocoDeNotasClient({
           type: recorder.mimeType || "audio/webm",
         });
         chunksRef.current = [];
-        setAudioBlob(blob.size > 0 ? blob : null);
         if (mediaStreamRef.current) {
           mediaStreamRef.current.getTracks().forEach((t) => t.stop());
           mediaStreamRef.current = null;
+        }
+        if (blob.size > 0) {
+          void handleTranscribeWithAi(blob);
+        } else {
+          setAiError("Nenhum áudio foi capturado. Tente gravar novamente.");
         }
       };
 
@@ -259,19 +268,46 @@ export function BlocoDeNotasClient({
     setAiError(null);
   }
 
-  async function handleTranscribeAudio() {
-    if (!audioBlob) {
-      setAiError("Grave um áudio antes de clicar em Transcrever.");
-      return;
-    }
+  function insertIntoSummary(text: string) {
+    // Lê o valor do próprio campo: o usuário pode ter digitado durante a gravação.
+    const el = summaryTextareaRef.current;
+    const { value, caret } = insertTextAtCursor(
+      el?.value ?? summaryText,
+      text,
+      summaryCursorRef.current,
+    );
+    setSummaryText(value);
+    summaryCursorRef.current = caret;
+    // Mantém o cursor logo após o texto colado para a próxima gravação.
+    requestAnimationFrame(() => {
+      const target = summaryTextareaRef.current;
+      if (target) {
+        target.focus();
+        target.setSelectionRange(caret, caret);
+      }
+    });
+  }
 
+  // Botão "Transcrever com IA": grava, transcreve e cola o resumo no cursor.
+  function handleTranscribeWithAiClick() {
+    if (recording) {
+      handleStopRecording();
+    } else {
+      void handleStartRecording();
+    }
+  }
+
+  async function handleTranscribeWithAi(audio: Blob) {
     setTranscribing(true);
     setAiError(null);
+    setAudioBlob(null);
 
+    let transcribed = "";
+    let transcribeError: string | null = null;
     try {
       const form = new FormData();
       form.append("mode", "transcribe");
-      form.append("audio", audioBlob, "nota.webm");
+      form.append("audio", audio, "nota.webm");
 
       const res = await fetch("/api/notas/ai", {
         method: "POST",
@@ -284,29 +320,48 @@ export function BlocoDeNotasClient({
         error?: { message?: string };
       };
 
-      if (!res.ok || !json.ok || !json.transcriptionText) {
-        setAiError(
+      transcribed = json.transcriptionText?.trim() ?? "";
+      if (!res.ok || !json.ok || !transcribed) {
+        transcribeError =
           json.error?.message ??
-            "Falha ao transcrever o áudio. Nenhum dado foi salvo.",
-        );
-        return;
+          "Falha ao transcrever o áudio. Nenhum dado foi salvo.";
       }
-
-      setTranscriptionText((prev) =>
-        prev.trim()
-          ? `${prev.trim()}\n\n${json.transcriptionText}`
-          : json.transcriptionText ?? "",
-      );
-      // Política de limpeza: descarta o áudio imediatamente após transcrição bem-sucedida
-      setAudioBlob(null);
-      setRecordingSeconds(0);
-      notify("Áudio transcrito com sucesso e arquivo temporário descartado.");
     } catch {
-      setAiError(
-        "Erro de rede ao enviar áudio para transcrição. Nenhum dado foi salvo.",
-      );
+      transcribeError =
+        "Erro de rede ao enviar áudio para transcrição. Nenhum dado foi salvo.";
     } finally {
       setTranscribing(false);
+    }
+
+    if (transcribeError) {
+      // Mantém o áudio só na memória da tela para permitir nova tentativa.
+      setAudioBlob(audio);
+      setAiError(transcribeError);
+      return;
+    }
+
+    // A transcrição integral continua sendo registrada (obrigatória para salvar).
+    setTranscriptionText((prev) =>
+      prev.trim() ? `${prev.trim()}\n\n${transcribed}` : transcribed,
+    );
+    // Política de limpeza: o áudio é descartado após transcrição bem-sucedida.
+    setRecordingSeconds(0);
+
+    setSummarizing(true);
+    try {
+      const summary = await requestAiSummary(transcribed);
+      if (summary) {
+        insertIntoSummary(summary);
+        notify("Áudio transcrito e resumo colado no cursor. Revise antes de salvar.");
+      }
+    } catch (err) {
+      setAiError(
+        err instanceof Error
+          ? `${err.message} A transcrição foi mantida no campo Transcrição integral.`
+          : "Erro de rede ao gerar resumo. A transcrição foi mantida no campo Transcrição integral.",
+      );
+    } finally {
+      setSummarizing(false);
     }
   }
 
@@ -437,6 +492,7 @@ export function BlocoDeNotasClient({
       setTitle("");
       setTranscriptionText("");
       setSummaryText("");
+      summaryCursorRef.current = null;
       setAudioBlob(null);
       setRecordingSeconds(0);
       notify("Nota salva e vinculada ao cliente com sucesso.");
@@ -645,55 +701,34 @@ export function BlocoDeNotasClient({
                 <h2 style={{ fontSize: 16, fontWeight: 700 }}>
                   Nova nota vinculada a cliente
                 </h2>
-                <p style={{ fontSize: "var(--fs-xs)", color: "var(--muted)" }}>
-                  Selecione o cliente, informe o título, grave ou digite,
-                  transcreva, gere o resumo, revise e salve. O áudio nunca é
-                  armazenado.
-                </p>
               </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                {!recording ? (
-                  <button
-                    type="button"
-                    className="btn btn--primary"
-                    onClick={handleStartRecording}
-                    disabled={transcribing || saving}
-                  >
+                <button
+                  type="button"
+                  className={recording ? "btn btn--danger" : "btn btn--primary"}
+                  onClick={handleTranscribeWithAiClick}
+                  disabled={!recording && (transcribing || summarizing || saving)}
+                >
+                  {recording ? (
+                    <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect width="12" height="12" x="6" y="6" rx="2" />
+                    </svg>
+                  ) : (
                     <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
                       <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
                       <line x1="12" x2="12" y1="19" y2="22" />
                     </svg>
-                    <span>Gravar áudio</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn btn--danger"
-                    onClick={handleStopRecording}
-                  >
-                    <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <rect width="12" height="12" x="6" y="6" rx="2" />
-                    </svg>
-                    <span>Parar gravação ({recordingSeconds}s)</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  className="btn btn--primary"
-                  onClick={handleTranscribeAudio}
-                  disabled={!audioBlob || recording || transcribing || saving}
-                >
-                  <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="m5 8 6 6" />
-                    <path d="m4 14 6-6 2-3" />
-                    <path d="M2 5h12" />
-                    <path d="M7 2h1" />
-                    <path d="m22 22-5-10-5 10" />
-                    <path d="M14 18h6" />
-                  </svg>
-                  <span>{transcribing ? "Transcrevendo..." : "Transcrever"}</span>
+                  )}
+                  <span>
+                    {recording
+                      ? `Parar e transcrever (${recordingSeconds}s)`
+                      : transcribing
+                        ? "Transcrevendo..."
+                        : summarizing
+                          ? "Resumindo..."
+                          : "Transcrever com IA"}
+                  </span>
                 </button>
 
                 <button
@@ -709,6 +744,8 @@ export function BlocoDeNotasClient({
                   </svg>
                   <span>{summarizing ? "Resumindo..." : "Gerar resumo"}</span>
                 </button>
+
+                <DictationRulesButton />
               </div>
             </div>
 
@@ -727,17 +764,26 @@ export function BlocoDeNotasClient({
                 }}
               >
                 <span style={{ fontSize: "var(--fs-xs)" }}>
-                  Áudio capturado ({Math.max(1, Math.round(audioBlob.size / 1024))}{" "}
-                  KB) — clique em <strong>Transcrever</strong> para extrair o
-                  texto e descartar o áudio.
+                  Áudio de {Math.max(1, Math.round(audioBlob.size / 1024))} KB
+                  não transcrito. Tente novamente ou descarte o áudio.
                 </span>
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--sm"
-                  onClick={handleDiscardAudio}
-                >
-                  Descartar áudio
-                </button>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn btn--primary btn--sm"
+                    onClick={() => void handleTranscribeWithAi(audioBlob)}
+                    disabled={transcribing || summarizing || saving || recording}
+                  >
+                    Tentar novamente
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--sm"
+                    onClick={handleDiscardAudio}
+                  >
+                    Descartar áudio
+                  </button>
+                </div>
               </div>
             ) : null}
 
@@ -815,7 +861,7 @@ export function BlocoDeNotasClient({
                     resize: "vertical",
                     padding: 10,
                   }}
-                  placeholder="Digite as observações ou grave um áudio e clique em Transcrever..."
+                  placeholder="Digite as observações ou use Transcrever com IA..."
                   value={transcriptionText}
                   onChange={(e) => setTranscriptionText(e.target.value)}
                   required
@@ -840,9 +886,13 @@ export function BlocoDeNotasClient({
                     resize: "vertical",
                     padding: 10,
                   }}
-                  placeholder="Clique em Gerar resumo para sintetizar automaticamente ou escreva um resumo..."
+                  placeholder="Clique em Transcrever com IA para ditar; o resumo é colado onde estiver o cursor..."
+                  ref={summaryTextareaRef}
                   value={summaryText}
                   onChange={(e) => setSummaryText(e.target.value)}
+                  onSelect={(e) => {
+                    summaryCursorRef.current = e.currentTarget.selectionEnd;
+                  }}
                 />
               </label>
             </div>

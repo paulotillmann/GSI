@@ -38,6 +38,8 @@ WhatsApp → Evolution (MESSAGES_UPSERT, header x-evolution-secret)
 | `criar_compromisso` | `agent_create_appointment` | `agenda/create` |
 | `alterar_compromisso` | `agent_update_appointment` | `agenda/edit`. O ator precisa ser admin, criador ou responsável. Um responsável não altera a equipe. |
 | `mudar_status_compromisso` | `agent_set_appointment_status` | `agenda/edit`. Cancelar ou reabrir: só admin ou criador. |
+| `agente_financeiro` | subagente (ver abaixo) | `financeiro/*`, checado em cada RPC |
+| `agente_diario_trabalho` | subagente (ver abaixo) | `diario_trabalho/*`, checado em cada RPC |
 
 Regras comuns a todas as RPCs:
 - São `SECURITY DEFINER` e executáveis **só por `service_role`**.
@@ -50,6 +52,49 @@ O que acontece ao criar ou alterar um compromisso, igual ao app web, numa única
 - enfileira os avisos informativos aos responsáveis em `notification_outbox`.
 
 O envio desses avisos é feito pelo cron `gsi_send_whatsapp_outbox`.
+
+## Agente financeiro → Fluxo de Caixa Online (migration 0030)
+
+O `agente_financeiro` é um nó **AI Agent Tool** ligado ao `Agente GSI`. Ele tem modelo próprio (`OpenAI Financeiro`, gpt-5.4-mini) e quatro ferramentas. O Agente GSI encaminha a ele gastos, recebimentos, consultas de saldo e exclusões, e repassa a resposta. As ferramentas e regras de agenda e lembretes não mudaram.
+
+| Ferramenta do subagente | RPC | Permissão exigida |
+|---|---|---|
+| `listar_categorias` | `agent_list_cashflow_categories` | `financeiro/view` |
+| `lancar_fluxo_caixa` | `agent_create_cashflow_entry` | `financeiro/create` |
+| `resumo_financeiro` | `agent_cashflow_overview` | `financeiro/view` |
+| `excluir_lancamento` | `agent_delete_cashflow_entry` | `financeiro/delete`. Só lançamentos do próprio usuário com origem WhatsApp. |
+
+Como o lançamento é gravado em `online_cashflow_entries`:
+- `owner_user_id` e `created_by` são sempre o remetente autorizado. O lançamento aparece no Fluxo de Caixa Online dele, e o administrador também o vê.
+- `source = 'whatsapp'` e `external_event_id = 'wa:<event_id>:<n>'`, em que `n` é a ordem do lançamento dentro da mesma mensagem. Uma mensagem pode gerar vários lançamentos.
+- O evento precisa ser a mensagem atual do remetente (`whatsapp_webhook_events.authorized_user_id`).
+- A categoria é escolhida pela IA entre as categorias ativas do tipo. O banco compara o nome sem acento e, se não encontrar, devolve `CATEGORY_NOT_FOUND` com a lista.
+- A forma de pagamento padrão é `outros` quando o usuário não diz qual foi. "Cartão" sem crédito/débito gera pergunta.
+- A data padrão é o momento da mensagem. "Ontem" e dias recentes saem do calendário dos últimos 8 dias no prompt. Datas futuras são recusadas.
+- O lançamento é gravado direto quando tipo, valor e descrição estão claros, como acontece com os lembretes. A exclusão pede confirmação antes.
+
+A tela do Fluxo de Caixa Online atualiza sozinha (migration 0031). Um trigger em `online_cashflow_entries` publica um aviso, sem valores, no canal Realtime privado `financeiro:online:<organization_id>`. A tela ouve esse canal e recarrega KPIs, gráfico e grid pela API. Um lançamento novo vindo do WhatsApp também mostra um aviso na tela.
+
+Exemplos: "gastei 45,90 no almoço no débito", áudio "recebi 1.200 de pix do cliente João pela instalação", "quanto gastei esse mês?", "apaga o último lançamento".
+
+## Agente de Diário de Trabalho (migration 0033)
+
+O `agente_diario_trabalho` é outro nó **AI Agent Tool** ligado ao `Agente GSI`, com modelo próprio (`OpenAI Diário de Trabalho`, gpt-5.4-mini). Ele registra em `work_diary_entries` o trabalho feito por um profissional: data, horário ou "dia todo", local e o que foi feito.
+
+| Ferramenta do subagente | RPC | Permissão exigida |
+|---|---|---|
+| `buscar_profissional_diario` | `agent_list_work_diary_professionals` | `diario_trabalho/view` |
+| `registrar_diario_trabalho` | `agent_create_work_diary_entry` | `diario_trabalho/create` |
+
+Regras:
+- **Profissional validado no banco.** O profissional precisa estar ativo em `work_diary_professionals`. Se o nome não existir, a RPC devolve `PROFESSIONAL_NOT_FOUND` e nada é gravado. Um nome que casa com vários profissionais devolve `PROFESSIONAL_AMBIGUOUS` com os candidatos.
+- **Toda inclusão é confirmada.** O agente chama a RPC com `p_preview = true`, que valida tudo e devolve o registro montado sem gravar. Ele mostra o resumo e só depois do "sim" do usuário chama de novo com `p_preview = false`. O padrão de `p_preview` é `true`, então uma chamada sem o parâmetro nunca grava.
+- **"Dia todo"** (`p_full_day = true`) usa `workday_start_time` e `workday_end_time` do profissional. O intervalo (`workday_break_minutes`) é descontado da duração, como na tela web. Sem jornada cadastrada, a RPC devolve `WORKDAY_NOT_CONFIGURED` e o agente pede os horários.
+- Sem hora de fim, o registro fica **Em andamento**. A data padrão é hoje, e datas futuras são recusadas.
+- `source = 'whatsapp'` e `external_event_id = 'wa:<event_id>:<n>'`. Uma mensagem pode gerar vários registros (manhã num local, tarde noutro).
+- A tela `/diario-de-trabalho` atualiza sozinha pelo Realtime da migration 0032.
+
+Exemplos: "o João trabalhou o dia todo ontem na Fazenda Santa Rita trocando o QGBT", "Marcos das 8h às 11h30 na Loja Centro, passagem de cabos". Depois do resumo, o usuário responde "sim".
 
 ## Aviso antecipado no WhatsApp (migration 0025)
 
@@ -68,14 +113,14 @@ O envio desses avisos é feito pelo cron `gsi_send_whatsapp_outbox`.
 
 | Credencial | Tipo | Uso |
 |---|---|---|
-| **Supabase GSI** | `supabaseApi` | Host `https://pxkoujkibkesierkzzuz.supabase.co` + **service role key**. Usada em `Iniciar Evento`, `Finalizar Evento`, `Registrar Falha` e nas 9 ferramentas. |
+| **Supabase GSI** | `supabaseApi` | Host `https://pxkoujkibkesierkzzuz.supabase.co` + **service role key**. Usada em `Iniciar Evento`, `Finalizar Evento`, `Registrar Falha`, nas 9 ferramentas do Agente GSI, nas 4 do agente financeiro e nas 2 do agente de Diário de Trabalho. |
 | Evolution account | `evolutionApi` | Precisa apontar para o servidor Evolution onde está a instância do GSI. |
-| OpenAi account | `openAiApi` | Modelo do agente e transcrição de áudio. |
+| OpenAi account | `openAiApi` | Modelos do agente e dos subagentes, e transcrição de áudio. |
 | Redis account | `redis` | Memória da conversa, com TTL de 1800 s. |
 
 ## Configuração (uma vez)
 
-1. Aplicar a migration `0024_whatsapp_agent_rpcs.sql` com `supabase db push` ou pelo SQL Editor.
+1. Aplicar as migrations `0024_whatsapp_agent_rpcs.sql` `0030_whatsapp_agent_fluxo_online.sql` (agente financeiro; depende de 0028/0029) e `0033_whatsapp_agent_diario_trabalho.sql` (Diário de Trabalho; depende de 0032) com `supabase db push` ou pelo SQL Editor.
 2. Garantir que o Vault tenha `project_url` e `service_role_key`. Os crons de `send-whatsapp` e `daily-reminders` usam esses valores e enviam a chave como `Bearer`, porque essas funções estão com `verify_jwt: true`.
 3. Criar a credencial **Supabase GSI** no N8N e associá-la aos nós que usam `supabaseApi`.
 4. Em Configurações → WhatsApp do app:

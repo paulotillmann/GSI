@@ -1,4 +1,5 @@
 import { isValidUuid } from "@/lib/crm/types";
+import { QUOTE_NOTES_MAX_LENGTH } from "@/lib/comercial/quote-client-notes";
 import {
   computeCommercialDocumentTotals,
   computePaymentInstallmentPreview,
@@ -133,10 +134,12 @@ export function validateQuotePayload(input: unknown): ValidatedQuotePayload {
     fieldErrors.validUntil = "Informe uma data de validade válida.";
   }
 
+  const rawNotes = typeof body.notes === "string" ? body.notes.trim() : "";
+  if (rawNotes.length > QUOTE_NOTES_MAX_LENGTH) {
+    fieldErrors.notes = `As observações da proposta devem ter no máximo ${QUOTE_NOTES_MAX_LENGTH.toLocaleString("pt-BR")} caracteres.`;
+  }
   const notes =
-    typeof body.notes === "string" && body.notes.trim().length > 0
-      ? body.notes.trim().slice(0, 4000)
-      : null;
+    rawNotes.length > 0 ? rawNotes.slice(0, QUOTE_NOTES_MAX_LENGTH) : null;
 
   const overallRaw =
     typeof body.overallDiscount === "number" ||
@@ -178,10 +181,12 @@ export function validateConvertOrderPayload(
   const body = input as Record<string, unknown>;
   const fieldErrors: Record<string, string> = {};
 
+  const rawNotes = typeof body.notes === "string" ? body.notes.trim() : "";
+  if (rawNotes.length > QUOTE_NOTES_MAX_LENGTH) {
+    fieldErrors.notes = `As observações do pedido devem ter no máximo ${QUOTE_NOTES_MAX_LENGTH.toLocaleString("pt-BR")} caracteres.`;
+  }
   const notes =
-    typeof body.notes === "string" && body.notes.trim().length > 0
-      ? body.notes.trim().slice(0, 4000)
-      : null;
+    rawNotes.length > 0 ? rawNotes.slice(0, QUOTE_NOTES_MAX_LENGTH) : null;
 
   const overallRaw =
     typeof body.overallDiscount === "number" ||

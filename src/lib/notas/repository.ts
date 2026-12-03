@@ -3,6 +3,7 @@ import type { Database } from "@/types/database";
 import type { ServerSessionContext } from "@/lib/auth/server-context";
 import { hasModulePermission } from "@/lib/auth/guards";
 import { AppError } from "@/lib/errors/app-error";
+import { isValidUuid } from "@/lib/crm/types";
 import type {
   ClientNoteSource,
   ClientNoteView,
@@ -24,12 +25,30 @@ export async function listClientNotes(
     search?: string;
   },
 ): Promise<NotasDashboardData> {
-  const { data: rows, error } = await supabase
+  const scopedClientId =
+    filters?.clientId && filters.clientId !== "all"
+      ? filters.clientId.trim()
+      : undefined;
+
+  if (scopedClientId && !isValidUuid(scopedClientId)) {
+    return {
+      notes: [],
+      counts: { total: 0, web: 0, whatsapp: 0 },
+    };
+  }
+
+  let query = supabase
     .from("client_notes")
     .select(
       "id, client_id, author_id, source, title, transcription_text, summary_text, created_at, updated_at",
     )
-    .eq("organization_id", ctx.organizationId)
+    .eq("organization_id", ctx.organizationId);
+
+  if (scopedClientId) {
+    query = query.eq("client_id", scopedClientId);
+  }
+
+  const { data: rows, error } = await query
     .order("created_at", { ascending: false })
     .limit(150);
 

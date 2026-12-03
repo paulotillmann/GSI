@@ -128,3 +128,119 @@ describe("Migration 0024: RPCs do agente WhatsApp", () => {
     expect(body).toContain("sync_system_reminders_for_source_as(");
   });
 });
+
+describe("Migration 0030: agente financeiro → Fluxo de Caixa Online", () => {
+  const sql = readMigration("0030_whatsapp_agent_fluxo_online.sql");
+  const bodies = functionBodies(sql);
+  const signatures = [
+    "public.agent_list_cashflow_categories(uuid, uuid, text)",
+    "public.agent_create_cashflow_entry(uuid, uuid, uuid, text, text, text, numeric, text, timestamptz)",
+    "public.agent_cashflow_overview(uuid, uuid, text, integer)",
+    "public.agent_delete_cashflow_entry(uuid, uuid, uuid)",
+  ];
+
+  it("todas as ferramentas são SECURITY DEFINER e executáveis só por service_role", () => {
+    expect(bodies.size).toBe(signatures.length);
+    for (const [name, body] of bodies) {
+      expect(body, name).toContain("security definer");
+      expect(body, name).toContain("set search_path = public");
+      expect(body, name).toContain("perform public.agent_assert_actor(p_organization_id, p_actor_id);");
+    }
+    const grantBlock = sql.slice(sql.indexOf("foreach v_fn in array array["));
+    for (const signature of signatures) {
+      expect(grantBlock, signature).toContain(`'${signature}'`);
+    }
+    expect(sql).not.toMatch(/to (authenticated|anon);/);
+  });
+
+  it("cada ferramenta exige a permissão do módulo financeiro", () => {
+    expect(bodies.get("agent_list_cashflow_categories")).toContain("'financeiro', 'view'");
+    expect(bodies.get("agent_cashflow_overview")).toContain("'financeiro', 'view'");
+    expect(bodies.get("agent_create_cashflow_entry")).toContain("'financeiro', 'create'");
+    expect(bodies.get("agent_delete_cashflow_entry")).toContain("'financeiro', 'delete'");
+  });
+
+  it("lançamento do WhatsApp pertence ao remetente e é rastreável pela mensagem", () => {
+    const body = bodies.get("agent_create_cashflow_entry") ?? "";
+    expect(body).toContain("and e.authorized_user_id = p_actor_id");
+    expect(body).toContain("'whatsapp',");
+    expect(body).toContain("v_external_id := 'wa:' || p_event_id::text || ':' || v_seq;");
+    expect(body).toContain("pg_advisory_xact_lock");
+    expect(body).toMatch(/owner_user_id,[\s\S]*p_actor_id,\n\s+v_type/);
+    for (const method of ["pix", "dinheiro", "deposito", "cartao_credito", "cartao_debito", "cheque", "outros"]) {
+      expect(body).toContain(`'${method}'`);
+    }
+  });
+
+  it("resumo e exclusão ficam restritos aos lançamentos do próprio usuário", () => {
+    expect(bodies.get("agent_cashflow_overview")).toContain("oe.owner_user_id = p_actor_id");
+    const del = bodies.get("agent_delete_cashflow_entry") ?? "";
+    expect(del).toContain("oe.owner_user_id = p_actor_id");
+    expect(del).toContain("v_entry.source <> 'whatsapp'");
+  });
+});
+
+describe("Migration 0033: agente do WhatsApp → Diário de Trabalho", () => {
+  const sql = readMigration("0033_whatsapp_agent_diario_trabalho.sql");
+  const bodies = functionBodies(sql);
+  const signatures = [
+    "public.agent_parse_time_hhmm(text)",
+    "public.agent_format_minutes(integer)",
+    "public.agent_list_work_diary_professionals(uuid, uuid, text)",
+    "public.agent_create_work_diary_entry(uuid, uuid, uuid, uuid, text, text, text, text, boolean, text, boolean)",
+  ];
+  const tools = ["agent_list_work_diary_professionals", "agent_create_work_diary_entry"];
+
+  it("ferramentas são SECURITY DEFINER, validam o ator e só executam com service_role", () => {
+    for (const name of tools) {
+      const body = bodies.get(name) ?? "";
+      expect(body, name).toContain("security definer");
+      expect(body, name).toContain("set search_path = public");
+      expect(body, name).toContain("perform public.agent_assert_actor(p_organization_id, p_actor_id);");
+    }
+    const grantBlock = sql.slice(sql.indexOf("foreach v_fn in array array["));
+    for (const signature of signatures) {
+      expect(grantBlock, signature).toContain(`'${signature}'`);
+    }
+    expect(sql).not.toMatch(/to (authenticated|anon);/);
+  });
+
+  it("exige as permissões do módulo diario_trabalho", () => {
+    expect(bodies.get("agent_list_work_diary_professionals")).toContain("'diario_trabalho', 'view'");
+    expect(bodies.get("agent_create_work_diary_entry")).toContain("'diario_trabalho', 'create'");
+  });
+
+  it("só grava para profissional ativo cadastrado e recusa nome inexistente ou ambíguo", () => {
+    const body = bodies.get("agent_create_work_diary_entry") ?? "";
+    expect(body).toContain("'PROFESSIONAL_NOT_FOUND'");
+    expect(body).toContain("'PROFESSIONAL_AMBIGUOUS'");
+    expect(body).toContain("'PROFESSIONAL_REQUIRED'");
+    expect(body.match(/and p\.is_active/g)?.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("prévia valida sem gravar e é o padrão; só p_preview = false insere", () => {
+    const body = bodies.get("agent_create_work_diary_entry") ?? "";
+    expect(body).toContain("p_preview boolean default true");
+    expect(body).toContain("v_preview boolean := coalesce(p_preview, true);");
+    const insertAt = body.indexOf("insert into public.work_diary_entries");
+    expect(insertAt).toBeGreaterThan(body.indexOf("if not v_preview then"));
+    expect(body).toContain("'previa', v_preview");
+  });
+
+  it("dia todo usa a jornada do profissional e desconta o intervalo só na jornada completa", () => {
+    const body = bodies.get("agent_create_work_diary_entry") ?? "";
+    expect(body).toContain("v_start := v_prof.workday_start_time;");
+    expect(body).toContain("v_end := v_prof.workday_end_time;");
+    expect(body).toContain("'WORKDAY_NOT_CONFIGURED'");
+    expect(body).toContain("v_break := least(v_prof.workday_break_minutes, v_gross);");
+  });
+
+  it("registro do WhatsApp é rastreável pela mensagem do remetente", () => {
+    const body = bodies.get("agent_create_work_diary_entry") ?? "";
+    expect(body).toContain("and e.authorized_user_id = p_actor_id");
+    expect(body).toContain("'whatsapp',");
+    expect(body).toContain("v_external_id := 'wa:' || p_event_id::text || ':' || v_seq;");
+    expect(body).toContain("pg_advisory_xact_lock");
+    expect(body).toContain("if v_work_date > v_today then");
+  });
+});

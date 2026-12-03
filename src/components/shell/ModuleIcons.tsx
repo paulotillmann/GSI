@@ -1,10 +1,10 @@
-import type { ModuleKey } from "@/lib/auth/guards";
+import type { NavIconKey } from "@/lib/navigation/modules";
 
 export function ModuleIcon({
   moduleKey,
   className = "ico",
 }: {
-  moduleKey: ModuleKey;
+  moduleKey: NavIconKey;
   className?: string;
 }) {
   switch (moduleKey) {
@@ -62,11 +62,26 @@ export function ModuleIcon({
           <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
         </svg>
       );
+    case "diario_trabalho":
+      return (
+        <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4" y="4" width="16" height="17" rx="2.5" />
+          <path d="M9 2.5v3M15 2.5v3M8 10h8M8 14h5" />
+          <circle cx="16.5" cy="15.5" r="2.5" />
+          <path d="M16.5 14.3v1.2l.8.5" />
+        </svg>
+      );
     case "financeiro":
       return (
         <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
           <rect x="3" y="5" width="18" height="14" rx="2.5" />
           <path d="M3 10h18" />
+        </svg>
+      );
+    case "fluxo_online":
+      return (
+        <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 12h4l3-7 4 14 3-7h4" />
         </svg>
       );
     case "configuracoes":

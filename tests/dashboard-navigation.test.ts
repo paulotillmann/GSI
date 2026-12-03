@@ -53,10 +53,10 @@ function buildContext(
 }
 
 describe("SPEC-02 Navegação e permissões", () => {
-  it("contém os 9 itens oficiais da SPEC-02 para administrador", () => {
+  it("contém os 11 itens oficiais (incluindo Diário de Trabalho e Fluxo de Caixa Online) para administrador", () => {
     const adminCtx = buildContext("administrador");
     const items = getAuthorizedNavItems(adminCtx);
-    expect(GSI_NAV_ITEMS).toHaveLength(9);
+    expect(GSI_NAV_ITEMS).toHaveLength(11);
     expect(items.map((item) => item.label)).toEqual([
       "Dashboard",
       "Clientes",
@@ -65,7 +65,9 @@ describe("SPEC-02 Navegação e permissões", () => {
       "Bloco de Notas",
       "Agenda",
       "Lembretes",
+      "Diário de Trabalho",
       "Financeiro",
+      "Fluxo de Caixa Online",
       "Configurações",
     ]);
   });
@@ -107,6 +109,11 @@ describe("SPEC-02 Navegação e permissões", () => {
     expect(isNavItemActive("/agenda", "/")).toBe(false);
     expect(isNavItemActive("/configuracoes/usuarios", "/configuracoes/usuarios")).toBe(true);
     expect(isNavItemActive("/clientes/123", "/clientes")).toBe(true);
+    expect(isNavItemActive("/financeiro", "/financeiro")).toBe(true);
+    expect(isNavItemActive("/financeiro/fluxo-online", "/financeiro")).toBe(false);
+    expect(
+      isNavItemActive("/financeiro/fluxo-online", "/financeiro/fluxo-online"),
+    ).toBe(true);
   });
 
   it("resolve breadcrumbs e título da topbar para o layout persistente", () => {
@@ -124,6 +131,12 @@ describe("SPEC-02 Navegação e permissões", () => {
     });
     expect(resolveRouteNavigationMeta("/orcamentos-pedidos", adminCtx)).toEqual({
       sectionLabel: "Orçamentos e Pedidos",
+    });
+    expect(
+      resolveRouteNavigationMeta("/financeiro/fluxo-online", adminCtx),
+    ).toEqual({
+      sectionLabel: "Financeiro",
+      pageLabel: "Fluxo de Caixa Online",
     });
   });
 });

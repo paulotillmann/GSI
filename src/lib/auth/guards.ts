@@ -14,6 +14,7 @@ export const GSI_MODULES = [
   "orcamentos",
   "notas",
   "lembretes",
+  "diario_trabalho",
   "financeiro",
   "configuracoes",
 ] as const;

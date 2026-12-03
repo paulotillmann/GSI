@@ -1871,6 +1871,224 @@ export interface Database {
         };
         Relationships: [];
       };
+      online_cashflow_categories: {
+        Row: {
+          id: string;
+          organization_id: string;
+          name: string;
+          entry_type: "receita" | "despesa";
+          is_system_default: boolean;
+          is_active: boolean;
+          created_by: string | null;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          name: string;
+          entry_type: "receita" | "despesa";
+          is_system_default?: boolean;
+          is_active?: boolean;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          name?: string;
+          entry_type?: "receita" | "despesa";
+          is_system_default?: boolean;
+          is_active?: boolean;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      online_cashflow_entries: {
+        Row: {
+          id: string;
+          organization_id: string;
+          owner_user_id: string;
+          entry_type: "receita" | "despesa";
+          category_id: string;
+          reference: string;
+          recorded_at: string;
+          amount: string;
+          payment_method:
+            | "pix"
+            | "dinheiro"
+            | "deposito"
+            | "cartao_credito"
+            | "cartao_debito"
+            | "cheque"
+            | "outros";
+          source: "manual" | "whatsapp";
+          external_event_id: string | null;
+          created_by: string | null;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          owner_user_id: string;
+          entry_type: "receita" | "despesa";
+          category_id: string;
+          reference: string;
+          recorded_at?: string;
+          amount: number | string;
+          payment_method?:
+            | "pix"
+            | "dinheiro"
+            | "deposito"
+            | "cartao_credito"
+            | "cartao_debito"
+            | "cheque"
+            | "outros";
+          source?: "manual" | "whatsapp";
+          external_event_id?: string | null;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          owner_user_id?: string;
+          entry_type?: "receita" | "despesa";
+          category_id?: string;
+          reference?: string;
+          recorded_at?: string;
+          amount?: number | string;
+          payment_method?:
+            | "pix"
+            | "dinheiro"
+            | "deposito"
+            | "cartao_credito"
+            | "cartao_debito"
+            | "cheque"
+            | "outros";
+          source?: "manual" | "whatsapp";
+          external_event_id?: string | null;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      work_diary_professionals: {
+        Row: {
+          id: string;
+          organization_id: string;
+          name: string;
+          whatsapp_e164: string;
+          cpf: string | null;
+          workday_start_time: string | null;
+          workday_end_time: string | null;
+          workday_break_minutes: number | null;
+          is_active: boolean;
+          created_by: string | null;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          name: string;
+          whatsapp_e164: string;
+          cpf?: string | null;
+          workday_start_time?: string | null;
+          workday_end_time?: string | null;
+          workday_break_minutes?: number | null;
+          is_active?: boolean;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          name?: string;
+          whatsapp_e164?: string;
+          cpf?: string | null;
+          workday_start_time?: string | null;
+          workday_end_time?: string | null;
+          workday_break_minutes?: number | null;
+          is_active?: boolean;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      work_diary_entries: {
+        Row: {
+          id: string;
+          organization_id: string;
+          professional_id: string;
+          work_date: string;
+          start_time: string;
+          end_time: string | null;
+          description: string;
+          source: "manual" | "whatsapp";
+          external_event_id: string | null;
+          created_by: string | null;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          professional_id: string;
+          work_date: string;
+          start_time: string;
+          end_time?: string | null;
+          description: string;
+          source?: "manual" | "whatsapp";
+          external_event_id?: string | null;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          professional_id?: string;
+          work_date?: string;
+          start_time?: string;
+          end_time?: string | null;
+          description?: string;
+          source?: "manual" | "whatsapp";
+          external_event_id?: string | null;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "work_diary_entries_professional_org_fkey";
+            columns: ["professional_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "work_diary_professionals";
+            referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
     };
     Views: Record<string, never>;
     Functions: {

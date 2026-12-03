@@ -10,8 +10,11 @@ export type NavGroupKey =
   | "financeiro"
   | "sistema";
 
+export type NavIconKey = ModuleKey | "fluxo_online";
+
 export interface NavModuleItem {
   moduleKey: ModuleKey;
+  iconKey?: NavIconKey;
   label: string;
   shortLabel: string;
   href: string;
@@ -81,10 +84,25 @@ export const GSI_NAV_ITEMS: readonly NavModuleItem[] = [
     group: "assistente",
   },
   {
+    moduleKey: "diario_trabalho",
+    label: "Diário de Trabalho",
+    shortLabel: "Diário",
+    href: "/diario-de-trabalho",
+    group: "assistente",
+  },
+  {
     moduleKey: "financeiro",
     label: "Financeiro",
     shortLabel: "Financeiro",
     href: "/financeiro",
+    group: "financeiro",
+  },
+  {
+    moduleKey: "financeiro",
+    iconKey: "fluxo_online",
+    label: "Fluxo de Caixa Online",
+    shortLabel: "Fluxo Online",
+    href: "/financeiro/fluxo-online",
     group: "financeiro",
   },
   {
@@ -99,6 +117,9 @@ export const GSI_NAV_ITEMS: readonly NavModuleItem[] = [
 export function isNavItemActive(pathname: string, itemHref: string): boolean {
   if (itemHref === "/") {
     return pathname === "/";
+  }
+  if (itemHref === "/financeiro") {
+    return pathname === "/financeiro";
   }
   if (itemHref.startsWith("/configuracoes")) {
     return pathname.startsWith("/configuracoes");
@@ -129,6 +150,7 @@ export function getMobileTabItems(
     "orcamentos",
     "financeiro",
     "lembretes",
+    "diario_trabalho",
     "catalogo",
     "notas",
     "configuracoes",
@@ -178,6 +200,13 @@ export function resolveRouteNavigationMeta(
 
   if (pathname.startsWith("/clientes/")) {
     return { sectionLabel: "Clientes", pageLabel: "Ficha do cliente" };
+  }
+
+  if (
+    pathname === "/financeiro/fluxo-online" ||
+    pathname.startsWith("/financeiro/fluxo-online/")
+  ) {
+    return { sectionLabel: "Financeiro", pageLabel: "Fluxo de Caixa Online" };
   }
 
   const matched = GSI_NAV_ITEMS.find(
