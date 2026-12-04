@@ -33,6 +33,13 @@ export function ModuleIcon({
           <path d="M16 19a4.5 4.5 0 0 1 5-4.4" />
         </svg>
       );
+    case "estoque":
+      return (
+        <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z" />
+          <path d="M4 7.5 12 12l8-4.5M12 12v9M8 5.25l8 4.5" />
+        </svg>
+      );
     case "orcamentos":
       return (
         <svg className={className} viewBox="0 0 24 24" aria-hidden="true">

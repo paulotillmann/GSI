@@ -95,6 +95,7 @@ describe("Guardas de permissão e configuração Supabase", () => {
         dashboard: { moduleKey: "dashboard", canView: true, canCreate: false, canEdit: false, canDelete: false },
         agenda: { moduleKey: "agenda", canView: true, canCreate: true, canEdit: true, canDelete: false },
         crm: { moduleKey: "crm", canView: true, canCreate: true, canEdit: false, canDelete: false },
+        estoque: { moduleKey: "estoque", canView: true, canCreate: true, canEdit: true, canDelete: false },
         catalogo: { moduleKey: "catalogo", canView: true, canCreate: false, canEdit: false, canDelete: false },
         orcamentos: { moduleKey: "orcamentos", canView: true, canCreate: true, canEdit: true, canDelete: false },
         notas: { moduleKey: "notas", canView: true, canCreate: true, canEdit: false, canDelete: false },

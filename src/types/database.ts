@@ -2089,6 +2089,106 @@ export interface Database {
           },
         ];
       };
+      inventory_categories: {
+        Row: {
+          id: string;
+          organization_id: string;
+          name: string;
+          is_active: boolean;
+          created_by: string | null;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          name: string;
+          is_active?: boolean;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          name?: string;
+          is_active?: boolean;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "inventory_categories_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      inventory_items: {
+        Row: {
+          id: string;
+          organization_id: string;
+          item_type: "peca" | "equipamento";
+          category_id: string | null;
+          name: string;
+          quantity: number | string;
+          min_quantity: number | string;
+          location: string | null;
+          notes: string | null;
+          is_active: boolean;
+          created_by: string | null;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          item_type: "peca" | "equipamento";
+          category_id?: string | null;
+          name: string;
+          quantity?: number | string;
+          min_quantity?: number | string;
+          location?: string | null;
+          notes?: string | null;
+          is_active?: boolean;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          item_type?: "peca" | "equipamento";
+          category_id?: string | null;
+          name?: string;
+          quantity?: number | string;
+          min_quantity?: number | string;
+          location?: string | null;
+          notes?: string | null;
+          is_active?: boolean;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fk_inventory_items_category_org";
+            columns: ["category_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "inventory_categories";
+            referencedColumns: ["id", "organization_id"];
+          },
+        ];
+      };
     };
     Views: Record<string, never>;
     Functions: {

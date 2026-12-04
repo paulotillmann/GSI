@@ -6,6 +6,8 @@ import {
   formatCnpj,
   formatCpf,
   formatPhoneBr,
+  isValidCnpj,
+  isValidCpf,
   onlyDigits,
 } from "@/lib/format/br";
 import {
@@ -13,6 +15,8 @@ import {
   type CepLookupResult,
   type ClientKind,
   type ClientRow,
+  type DocumentLookupResult,
+  type DuplicateClientMatch,
 } from "@/lib/crm/types";
 import { CrmValidationError, validateClientInput } from "@/lib/crm/validators";
 
@@ -86,6 +90,16 @@ function ClientFormDialog({
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [documentFeedback, setDocumentFeedback] = useState<{
+    text: string;
+    warn?: boolean;
+  } | null>(null);
+  const [duplicateAlert, setDuplicateAlert] =
+    useState<DuplicateClientMatch | null>(null);
+  const [registrationStatusAlert, setRegistrationStatusAlert] = useState<
+    string | null
+  >(null);
+  const [lookingUpDocument, setLookingUpDocument] = useState(false);
   const [cepFeedback, setCepFeedback] = useState<{
     text: string;
     warn?: boolean;
@@ -116,6 +130,9 @@ function ClientFormDialog({
     setKind(nextKind);
     clearFieldError("document");
     clearFieldError("legalName");
+    setDocumentFeedback(null);
+    setDuplicateAlert(null);
+    setRegistrationStatusAlert(null);
     if (document) {
       setDocument(
         nextKind === "pf" ? formatCpf(document) : formatCnpj(document),
@@ -125,6 +142,127 @@ function ClientFormDialog({
       setLegalName("");
       setStateRegistration("");
       setMunicipalRegistration("");
+    }
+  }
+
+  async function handleLookupDocument() {
+    const digits = onlyDigits(document);
+    if (kind === "pj") {
+      if (digits.length !== 14 || !isValidCnpj(digits)) {
+        setFieldErrors((prev) => ({
+          ...prev,
+          document: "Informe um CNPJ válido com 14 dígitos para consultar.",
+        }));
+        return;
+      }
+    } else if (digits.length !== 11 || !isValidCpf(digits)) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        document: "Informe um CPF válido com 11 dígitos para consultar.",
+      }));
+      return;
+    }
+
+    clearFieldError("document");
+    setDocumentFeedback(null);
+    setDuplicateAlert(null);
+    setRegistrationStatusAlert(null);
+    setLookingUpDocument(true);
+
+    try {
+      const qs = new URLSearchParams({
+        kind,
+        document: digits,
+      });
+      if (editing?.id) {
+        qs.set("excludeClientId", editing.id);
+      }
+
+      const res = await fetch(`/api/crm/document?${qs.toString()}`, {
+        cache: "no-store",
+      });
+      const payload = (await res.json()) as {
+        ok?: boolean;
+        error?: { message?: string };
+      } & Partial<DocumentLookupResult>;
+
+      if (!res.ok || !payload.ok) {
+        setDocumentFeedback({
+          text:
+            payload.error?.message ??
+            `Serviço de consulta de ${kind === "pj" ? "CNPJ" : "CPF"} indisponível. Você pode preencher os dados manualmente.`,
+          warn: true,
+        });
+        return;
+      }
+
+      if (payload.duplicateClient) {
+        setDuplicateAlert(payload.duplicateClient);
+      }
+
+      if (payload.registrationStatusWarning && payload.registrationStatus) {
+        setRegistrationStatusAlert(payload.registrationStatus);
+      }
+
+      if (payload.found && payload.data) {
+        const d = payload.data;
+        if (d.displayName) {
+          setDisplayName(d.displayName);
+          clearFieldError("displayName");
+        }
+        if (kind === "pj" && d.legalName) {
+          setLegalName(d.legalName);
+          clearFieldError("legalName");
+        }
+        if (kind === "pj" && d.stateRegistration) {
+          setStateRegistration(d.stateRegistration);
+        }
+        if (d.email) {
+          setEmail(d.email);
+          clearFieldError("email");
+        }
+        if (d.businessPhone) {
+          setBusinessPhone(formatPhoneBr(d.businessPhone));
+          clearFieldError("businessPhone");
+        }
+        if (d.zipCode) {
+          setZipCode(formatCep(d.zipCode));
+          clearFieldError("zipCode");
+        }
+        if (d.street) setStreet(d.street);
+        if (d.number) setNumber(d.number);
+        if (d.complement) setComplement(d.complement);
+        if (d.district) setDistrict(d.district);
+        if (d.city) setCity(d.city);
+        if (d.state) {
+          setState(d.state);
+          clearFieldError("state");
+        }
+        setCepFeedback(null);
+
+        setDocumentFeedback({
+          text:
+            payload.message ??
+            "Dados preenchidos automaticamente. Revise e informe o contato principal.",
+          warn: Boolean(payload.registrationStatusWarning),
+        });
+      } else {
+        setDocumentFeedback({
+          text:
+            payload.message ??
+            (kind === "pj"
+              ? "CNPJ não localizado. Preencha os dados manualmente."
+              : "CPF validado. Preencha os dados manualmente."),
+          warn: kind === "pj" || payload.providerConfigured !== false,
+        });
+      }
+    } catch {
+      setDocumentFeedback({
+        text: `Falha ao consultar ${kind === "pj" ? "CNPJ" : "CPF"}. O cadastro continua liberado normalmente.`,
+        warn: true,
+      });
+    } finally {
+      setLookingUpDocument(false);
     }
   }
 
@@ -342,6 +480,117 @@ function ClientFormDialog({
               <div className="formgrid">
                 <label className="field">
                   <span>
+                    {kind === "pj"
+                      ? "CNPJ (consulta opcional)"
+                      : "CPF (consulta opcional)"}
+                  </span>
+                  <div className="finput-group">
+                    <input
+                      className={`input ${fieldErrors.document ? "is-bad" : ""}`}
+                      value={document}
+                      onChange={(e) => {
+                        setDocument(
+                          kind === "pj"
+                            ? formatCnpj(e.target.value)
+                            : formatCpf(e.target.value),
+                        );
+                        clearFieldError("document");
+                        setDocumentFeedback(null);
+                        setDuplicateAlert(null);
+                        setRegistrationStatusAlert(null);
+                      }}
+                      placeholder={
+                        kind === "pj" ? "00.000.000/0000-00" : "000.000.000-00"
+                      }
+                      inputMode="numeric"
+                    />
+                    <button
+                      type="button"
+                      className="btn btn--sm"
+                      onClick={handleLookupDocument}
+                      disabled={lookingUpDocument}
+                    >
+                      {lookingUpDocument
+                        ? "Buscando..."
+                        : kind === "pj"
+                          ? "Buscar CNPJ"
+                          : "Buscar CPF"}
+                    </button>
+                  </div>
+                  {fieldErrors.document ? (
+                    <small className="bad">{fieldErrors.document}</small>
+                  ) : documentFeedback ? (
+                    <small
+                      style={{
+                        color: documentFeedback.warn
+                          ? "var(--warn)"
+                          : "var(--good)",
+                        fontSize: "var(--fs-xs)",
+                      }}
+                    >
+                      {documentFeedback.text}
+                    </small>
+                  ) : null}
+                </label>
+
+                <div className="field">
+                  <span id="client-status-label">Status do cadastro</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isActive}
+                    aria-labelledby="client-status-label"
+                    className="toggle-row"
+                    onClick={() => setIsActive((prev) => !prev)}
+                  >
+                    <span className="toggle-row__label">
+                      {isActive ? "Ativo" : "Inativo"}
+                    </span>
+                    <span className="toggle" aria-hidden="true" />
+                  </button>
+                </div>
+
+                {duplicateAlert ? (
+                  <div
+                    role="alert"
+                    className="card--well span2"
+                    style={{
+                      padding: "10px 12px",
+                      borderRadius: "11px",
+                      border: "1px solid var(--bad)",
+                      color: "var(--bad)",
+                      fontSize: "var(--fs-sm)",
+                      fontWeight: 600,
+                    }}
+                  >
+                    Este {kind === "pj" ? "CNPJ" : "CPF"} já está cadastrado no
+                    cliente &ldquo;{duplicateAlert.displayName}&rdquo;
+                    {duplicateAlert.isActive ? "" : " (inativo)"}. O sistema
+                    não permite documentos duplicados na mesma organização.
+                  </div>
+                ) : null}
+
+                {registrationStatusAlert ? (
+                  <div
+                    role="alert"
+                    className="card--well span2"
+                    style={{
+                      padding: "10px 12px",
+                      borderRadius: "11px",
+                      border: "1px solid var(--warn)",
+                      color: "var(--warn)",
+                      fontSize: "var(--fs-sm)",
+                      fontWeight: 600,
+                    }}
+                  >
+                    Atenção: a situação cadastral retornada pela Receita Federal
+                    é &ldquo;{registrationStatusAlert}&rdquo;. Verifique antes
+                    de prosseguir com o cadastro.
+                  </div>
+                ) : null}
+
+                <label className={`field ${kind === "pf" ? "span2" : ""}`}>
+                  <span>
                     {kind === "pj" ? "Nome fantasia *" : "Nome completo *"}
                   </span>
                   <input
@@ -379,46 +628,6 @@ function ClientFormDialog({
                     ) : null}
                   </label>
                 ) : null}
-
-                <label className="field">
-                  <span>{kind === "pj" ? "CNPJ" : "CPF"}</span>
-                  <input
-                    className={`input ${fieldErrors.document ? "is-bad" : ""}`}
-                    value={document}
-                    onChange={(e) => {
-                      setDocument(
-                        kind === "pj"
-                          ? formatCnpj(e.target.value)
-                          : formatCpf(e.target.value),
-                      );
-                      clearFieldError("document");
-                    }}
-                    placeholder={
-                      kind === "pj" ? "00.000.000/0000-00" : "000.000.000-00"
-                    }
-                    inputMode="numeric"
-                  />
-                  {fieldErrors.document ? (
-                    <small className="bad">{fieldErrors.document}</small>
-                  ) : null}
-                </label>
-
-                <div className="field">
-                  <span id="client-status-label">Status do cadastro</span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={isActive}
-                    aria-labelledby="client-status-label"
-                    className="toggle-row"
-                    onClick={() => setIsActive((prev) => !prev)}
-                  >
-                    <span className="toggle-row__label">
-                      {isActive ? "Ativo" : "Inativo"}
-                    </span>
-                    <span className="toggle" aria-hidden="true" />
-                  </button>
-                </div>
               </div>
 
               <div className="fsection">

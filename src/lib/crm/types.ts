@@ -68,6 +68,41 @@ export interface CepLookupResult {
   message?: string;
 }
 
+export interface DuplicateClientMatch {
+  id: string;
+  displayName: string;
+  legalName: string | null;
+  isActive: boolean;
+}
+
+export interface DocumentLookupData {
+  displayName: string;
+  legalName: string;
+  stateRegistration: string;
+  email: string;
+  businessPhone: string;
+  zipCode: string;
+  street: string;
+  number: string;
+  complement: string;
+  district: string;
+  city: string;
+  state: string;
+}
+
+export interface DocumentLookupResult {
+  kind: ClientKind;
+  document: string;
+  found: boolean;
+  provider?: string;
+  providerConfigured: boolean;
+  registrationStatus?: string;
+  registrationStatusWarning?: boolean;
+  duplicateClient?: DuplicateClientMatch | null;
+  data?: DocumentLookupData;
+  message?: string;
+}
+
 export const INTERACTION_KIND_LABELS: Record<InteractionKind, string> = {
   whatsapp: "WhatsApp",
   telefone: "Telefone",

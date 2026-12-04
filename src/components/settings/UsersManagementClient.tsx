@@ -52,6 +52,7 @@ const MODULE_LABELS: Record<ModuleKey, string> = {
   dashboard: "Dashboard",
   agenda: "Agenda",
   crm: "Clientes (CRM)",
+  estoque: "Estoque",
   catalogo: "Produtos e Serviços",
   orcamentos: "Orçamentos e Pedidos",
   notas: "Bloco de Notas",

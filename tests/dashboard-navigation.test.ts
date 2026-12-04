@@ -53,13 +53,14 @@ function buildContext(
 }
 
 describe("SPEC-02 Navegação e permissões", () => {
-  it("contém os 11 itens oficiais (incluindo Diário de Trabalho e Fluxo de Caixa Online) para administrador", () => {
+  it("contém os 12 itens oficiais (incluindo Estoque, Diário de Trabalho e Fluxo de Caixa Online) para administrador", () => {
     const adminCtx = buildContext("administrador");
     const items = getAuthorizedNavItems(adminCtx);
-    expect(GSI_NAV_ITEMS).toHaveLength(11);
+    expect(GSI_NAV_ITEMS).toHaveLength(12);
     expect(items.map((item) => item.label)).toEqual([
       "Dashboard",
       "Clientes",
+      "Estoque",
       "Produtos e Serviços",
       "Orçamentos e Pedidos",
       "Bloco de Notas",

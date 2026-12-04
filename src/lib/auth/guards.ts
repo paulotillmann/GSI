@@ -10,6 +10,7 @@ export const GSI_MODULES = [
   "dashboard",
   "agenda",
   "crm",
+  "estoque",
   "catalogo",
   "orcamentos",
   "notas",

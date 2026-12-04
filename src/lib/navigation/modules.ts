@@ -49,6 +49,13 @@ export const GSI_NAV_ITEMS: readonly NavModuleItem[] = [
     group: "operacional",
   },
   {
+    moduleKey: "estoque",
+    label: "Estoque",
+    shortLabel: "Estoque",
+    href: "/estoque",
+    group: "operacional",
+  },
+  {
     moduleKey: "catalogo",
     label: "Produtos e Serviços",
     shortLabel: "Catálogo",
@@ -151,6 +158,7 @@ export function getMobileTabItems(
     "financeiro",
     "lembretes",
     "diario_trabalho",
+    "estoque",
     "catalogo",
     "notas",
     "configuracoes",

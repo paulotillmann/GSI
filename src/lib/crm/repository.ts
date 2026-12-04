@@ -2,13 +2,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import { AppError } from "@/lib/errors/app-error";
 import { onlyDigits } from "@/lib/format/br";
-import type {
-  ClientInteractionView,
-  ClientRow,
-  ClientSummaryOption,
-  ClientsListCounts,
-  ListClientsFilter,
-  ListClientsResult,
+import {
+  isValidUuid,
+  type ClientInteractionView,
+  type ClientRow,
+  type ClientSummaryOption,
+  type ClientsListCounts,
+  type DuplicateClientMatch,
+  type ListClientsFilter,
+  type ListClientsResult,
 } from "@/lib/crm/types";
 import type {
   ValidatedClientInput,
@@ -231,6 +233,40 @@ export async function getClientById(
   }
 
   return data;
+}
+
+export async function findClientByDocument(
+  supabase: SupabaseClient<Database>,
+  organizationId: string,
+  rawDocument: string,
+  excludeClientId?: string | null,
+): Promise<DuplicateClientMatch | null> {
+  const digits = onlyDigits(rawDocument);
+  if (digits.length !== 11 && digits.length !== 14) {
+    return null;
+  }
+
+  let query = supabase
+    .from("clients")
+    .select("id, display_name, legal_name, is_active")
+    .eq("organization_id", organizationId)
+    .eq("document", digits);
+
+  if (excludeClientId && isValidUuid(excludeClientId)) {
+    query = query.neq("id", excludeClientId.trim());
+  }
+
+  const { data, error } = await query.limit(1).maybeSingle();
+  if (error || !data) {
+    return null;
+  }
+
+  return {
+    id: data.id,
+    displayName: data.display_name,
+    legalName: data.legal_name,
+    isActive: data.is_active,
+  };
 }
 
 export async function createClientRecord(
