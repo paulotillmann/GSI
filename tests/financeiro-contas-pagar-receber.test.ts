@@ -15,6 +15,7 @@ import {
   computeEffectiveAccountStatus,
   computeEffectiveInstallmentStatus,
   generateInstallmentScheduleItems,
+  getFinancialAccountCancellability,
   getFinancialAccountEditability,
   validatePayableCreateInput,
   validateReasonInput,
@@ -692,6 +693,62 @@ describe("SPEC-11 — Contas a Pagar e Receber, Parcelas e Baixas", () => {
     expect(
       filterAccountsByDueMonth(accounts, "2027-02").map((a) => a.id),
     ).toEqual([]);
+  });
+
+  it("permite cancelar contas em aberto ou quitadas (estornando baixas e fluxo de caixa) e bloqueia parciais/canceladas", async () => {
+    expect(getFinancialAccountCancellability({ storedStatus: "aberto" })).toEqual({
+      cancellable: true,
+      reason: null,
+    });
+    expect(getFinancialAccountCancellability({ storedStatus: "quitado" })).toEqual({
+      cancellable: true,
+      reason: null,
+    });
+
+    const partial = getFinancialAccountCancellability({ storedStatus: "parcial" });
+    expect(partial.cancellable).toBe(false);
+    expect(partial.reason).toContain("parcial");
+
+    const cancelled = getFinancialAccountCancellability({ storedStatus: "cancelado" });
+    expect(cancelled.cancellable).toBe(false);
+    expect(cancelled.reason).toContain("cancelada");
+
+    const rpcMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: {
+          direction: "receivable",
+          accountId: RECEIVABLE_ID,
+          status: "cancelado",
+          reversedSettlementsCount: 2,
+          reversedCashMovementsCount: 2,
+        },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: "22023", message: "ACCOUNT_PARTIAL_CANNOT_CANCEL" },
+      });
+
+    const stub = { rpc: rpcMock } as unknown as SupabaseClient<Database>;
+
+    const result = await cancelFinancialAccount(
+      stub,
+      "receivable",
+      RECEIVABLE_ID,
+      "Lançamento duplicado",
+    );
+    expect(result).toEqual({
+      direction: "receivable",
+      accountId: RECEIVABLE_ID,
+      status: "cancelado",
+      reversedSettlementsCount: 2,
+      reversedCashMovementsCount: 2,
+    });
+
+    await expect(
+      cancelFinancialAccount(stub, "receivable", RECEIVABLE_ID, "Cancelar parcial"),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
   });
 });
 

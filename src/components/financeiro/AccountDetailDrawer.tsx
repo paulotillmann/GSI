@@ -14,7 +14,10 @@ import {
   type SettlementView,
 } from "@/lib/financeiro/types";
 import { StatusPill, type PillTone } from "@/components/ds/StatusStates";
-import { getFinancialAccountEditability } from "@/lib/financeiro/validators";
+import {
+  getFinancialAccountCancellability,
+  getFinancialAccountEditability,
+} from "@/lib/financeiro/validators";
 
 interface AccountDetailDrawerProps {
   account: FinancialAccountView | null;
@@ -84,9 +87,7 @@ export function AccountDetailDrawer({
   const isPayable = account.direction === "payable";
   const editability = getFinancialAccountEditability(account);
   const canCancelAccount =
-    canDelete &&
-    account.storedStatus !== "cancelado" &&
-    account.settledAmount === 0;
+    canDelete && getFinancialAccountCancellability(account).cancellable;
 
   async function handleUploadAttachment(file: File | null) {
     if (!file || !account) return;

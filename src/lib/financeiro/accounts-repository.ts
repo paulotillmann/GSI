@@ -82,6 +82,12 @@ function mapRpcAccountsError(error: {
   if (msg.includes("ACCOUNT_ALREADY_CANCELLED")) {
     return new AppError("CONFLICT", "Esta conta já foi cancelada.");
   }
+  if (msg.includes("ACCOUNT_PARTIAL_CANNOT_CANCEL")) {
+    return new AppError(
+      "CONFLICT",
+      "Contas com pagamento parcial não podem ser canceladas diretamente. Estorne as baixas parciais ou quite a conta antes.",
+    );
+  }
   if (msg.includes("ACCOUNT_HAS_ACTIVE_SETTLEMENTS") || msg.includes("ACCOUNT_HAS_SETTLEMENTS")) {
     return new AppError(
       "CONFLICT",
@@ -1006,7 +1012,13 @@ export async function cancelFinancialAccount(
   direction: AccountDirection,
   accountId: string,
   reason: string,
-): Promise<{ direction: AccountDirection; accountId: string; status: string }> {
+): Promise<{
+  direction: AccountDirection;
+  accountId: string;
+  status: string;
+  reversedSettlementsCount: number;
+  reversedCashMovementsCount: number;
+}> {
   const { data, error } = await supabase.rpc("cancel_financial_account", {
     p_direction: direction,
     p_account_id: accountId,
@@ -1021,11 +1033,15 @@ export async function cancelFinancialAccount(
     direction?: AccountDirection;
     accountId?: string;
     status?: string;
+    reversedSettlementsCount?: number;
+    reversedCashMovementsCount?: number;
   };
   return {
     direction: res.direction ?? direction,
     accountId: res.accountId ?? accountId,
     status: res.status ?? "cancelado",
+    reversedSettlementsCount: Number(res.reversedSettlementsCount ?? 0),
+    reversedCashMovementsCount: Number(res.reversedCashMovementsCount ?? 0),
   };
 }
 

@@ -15,7 +15,10 @@ import {
   type SettlementView,
 } from "@/lib/financeiro/types";
 import { EmptyState, StatusPill } from "@/components/ds/StatusStates";
-import { getFinancialAccountEditability } from "@/lib/financeiro/validators";
+import {
+  getFinancialAccountCancellability,
+  getFinancialAccountEditability,
+} from "@/lib/financeiro/validators";
 import {
   AccountDetailDrawer,
   getAccountStatusTone,
@@ -583,6 +586,7 @@ export function AccountsTabClient({
                       i.remainingAmount > 0,
                   );
                   const editability = getFinancialAccountEditability(acc);
+                  const cancellability = getFinancialAccountCancellability(acc);
                   const displayedDue = resolveDisplayedDueDate(acc, monthFilter);
 
                   return (
@@ -724,6 +728,21 @@ export function AccountsTabClient({
                           >
                             Parcelas
                           </button>
+                          {canDelete && cancellability.cancellable ? (
+                            <button
+                              type="button"
+                              className="btn btn--sm btn--danger"
+                              onClick={() =>
+                                setReverseOrCancelTarget({
+                                  mode: "cancel_account",
+                                  account: acc,
+                                  settlement: null,
+                                })
+                              }
+                            >
+                              Cancelar
+                            </button>
+                          ) : null}
                         </div>
                       </td>
                     </tr>

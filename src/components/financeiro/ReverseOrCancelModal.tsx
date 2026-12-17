@@ -30,6 +30,7 @@ export function ReverseOrCancelModal({
   if (mode === "reverse_settlement" && !settlement) return null;
 
   const isReverse = mode === "reverse_settlement";
+  const hasSettledToReverse = !isReverse && account.settledAmount > 0;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -74,7 +75,9 @@ export function ReverseOrCancelModal({
       onCompleted(
         isReverse
           ? "Baixa estornada com histórico preservado e saldo recomposto."
-          : "Conta cancelada com rastreabilidade registrada.",
+          : hasSettledToReverse
+            ? "Conta cancelada e baixas estornadas do Fluxo de Caixa com rastreabilidade."
+            : "Conta cancelada com rastreabilidade registrada.",
       );
     } catch {
       setError("Erro de conexão ao registrar operação.");
@@ -110,7 +113,9 @@ export function ReverseOrCancelModal({
                 <p>
                   {isReverse
                     ? "O estorno mantém a baixa no histórico, marca o movimento correspondente no Fluxo de Caixa como estornado e recompõe o saldo pendente da parcela."
-                    : "A conta e suas parcelas em aberto serão marcadas como canceladas mantendo todo o histórico auditado."}
+                    : hasSettledToReverse
+                      ? "Esta conta quitada, suas parcelas e todas as baixas serão canceladas/estornadas, removendo os lançamentos correspondentes do Fluxo de Caixa realizado (mantendo o histórico auditado)."
+                      : "A conta e suas parcelas em aberto serão marcadas como canceladas mantendo todo o histórico auditado."}
                 </p>
               </div>
               <button
@@ -146,6 +151,14 @@ export function ReverseOrCancelModal({
                       )}
                     </dd>
                   </div>
+                  {hasSettledToReverse ? (
+                    <div>
+                      <dt>Baixas no Fluxo de Caixa</dt>
+                      <dd style={{ color: "var(--bad)", fontWeight: 600 }}>
+                        {formatCurrencyBrl(account.settledAmount)} será(ão) estornado(s) do caixa
+                      </dd>
+                    </div>
+                  ) : null}
                 </dl>
               </div>
 

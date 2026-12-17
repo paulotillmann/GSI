@@ -923,4 +923,25 @@ export function getFinancialAccountEditability(account: {
   return { editable: true, reason: null };
 }
 
+export function getFinancialAccountCancellability(account: {
+  storedStatus: AccountStoredStatus;
+}): { cancellable: boolean; reason: string | null } {
+  if (account.storedStatus === "cancelado") {
+    return {
+      cancellable: false,
+      reason: "Esta conta já foi cancelada.",
+    };
+  }
+
+  if (account.storedStatus === "parcial") {
+    return {
+      cancellable: false,
+      reason:
+        "Contas com pagamento parcial não podem ser canceladas diretamente. Estorne as baixas parciais ou quite a conta antes.",
+    };
+  }
+
+  return { cancellable: true, reason: null };
+}
+
 
