@@ -77,7 +77,8 @@ function mapEntryRow(
   workMap: Map<string, WorkDiaryWorkView>,
 ): WorkDiaryEntryView {
   const prof = profMap.get(row.professional_id);
-  const work = row.work_id ? workMap.get(row.work_id) ?? null : null;
+  const workId = row.work_id ?? null;
+  const work = workId ? workMap.get(workId) ?? null : null;
   const startTime = normalizeTimeHHMM(row.start_time) ?? row.start_time.slice(0, 5);
   const endTime = normalizeTimeHHMM(row.end_time);
   const duration = computeEntryDuration(
@@ -95,7 +96,7 @@ function mapEntryRow(
     professionalName: prof?.name ?? "Profissional",
     professionalWhatsappE164: prof?.whatsappE164 ?? "",
     professionalIsActive: prof?.isActive ?? true,
-    workId: row.work_id,
+    workId,
     workName: work?.name ?? null,
     workIsActive: work ? work.isActive : null,
     workDate: row.work_date,
@@ -122,7 +123,7 @@ function mapEntryRow(
     overtimeValue: null,
     holidayOvertimeValue: null,
     totalValue: null,
-    description: row.description,
+    description: typeof row.description === "string" ? row.description : "",
     source: row.source,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -224,6 +225,24 @@ export async function listWorkDiaryProfessionals(
   );
 }
 
+function isMissingRelationOrColumnError(
+  error: { code?: string; message?: string } | null | undefined,
+): boolean {
+  if (!error) return false;
+  if (
+    error.code === "PGRST205" ||
+    error.code === "42P01" ||
+    error.code === "42703"
+  ) {
+    return true;
+  }
+  const msg = (error.message ?? "").toLowerCase();
+  return (
+    msg.includes("could not find the table") ||
+    msg.includes("does not exist")
+  );
+}
+
 export async function listWorkDiaryWorks(
   supabase: DbClient,
   organizationId: string,
@@ -243,6 +262,14 @@ export async function listWorkDiaryWorks(
   ]);
 
   if (worksRes.error) {
+    if (isMissingRelationOrColumnError(worksRes.error)) {
+      console.error(
+        "[diario-trabalho] Tabela work_diary_works não encontrada no Supabase. Aplique a migration 0036_diario_trabalho_obras.sql.",
+        worksRes.error.code,
+        worksRes.error.message,
+      );
+      return [];
+    }
     throw new AppError(
       "INTERNAL_ERROR",
       "Não foi possível carregar as obras cadastradas.",
@@ -250,9 +277,11 @@ export async function listWorkDiaryWorks(
   }
 
   const countMap = new Map<string, number>();
-  for (const row of countsRes.data ?? []) {
-    if (row.work_id) {
-      countMap.set(row.work_id, (countMap.get(row.work_id) ?? 0) + 1);
+  if (!countsRes.error) {
+    for (const row of countsRes.data ?? []) {
+      if (row.work_id) {
+        countMap.set(row.work_id, (countMap.get(row.work_id) ?? 0) + 1);
+      }
     }
   }
 

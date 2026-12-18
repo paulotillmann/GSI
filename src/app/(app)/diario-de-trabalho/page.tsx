@@ -30,11 +30,29 @@ export default async function DiarioDeTrabalhoPage() {
 
   const supabase = await createSupabaseServerClient();
   const initialRange = getPeriodRangeForPreset("today");
-  const initialData = await getWorkDiaryDashboardData(
-    supabase,
-    ctx.organizationId,
-    initialRange,
-  );
+  let initialData;
+  try {
+    initialData = await getWorkDiaryDashboardData(
+      supabase,
+      ctx.organizationId,
+      initialRange,
+    );
+  } catch (error) {
+    console.error("[diario-trabalho/page] Falha ao carregar dados iniciais:", error);
+    return (
+      <section className="card" style={{ marginTop: 22 }}>
+        <ErrorState
+          title="Não foi possível carregar o Diário de Trabalho"
+          message="Verifique se as migrations mais recentes do Diário de Trabalho foram aplicadas no banco Supabase de produção e tente novamente."
+          action={
+            <Link href="/diario-de-trabalho" className="btn btn--primary">
+              Tentar novamente
+            </Link>
+          }
+        />
+      </section>
+    );
+  }
 
   return (
     <WorkDiaryClient
