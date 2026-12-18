@@ -10,13 +10,18 @@ import {
 } from "@/lib/diario-trabalho/repository";
 import { validateWorkPayload } from "@/lib/diario-trabalho/validators";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
     const ctx = await requireWorkDiarySession("view");
     const supabase = await createSupabaseServerClient();
     const works = await listWorkDiaryWorks(supabase, ctx.organizationId);
 
-    return NextResponse.json({ ok: true, works });
+    return NextResponse.json(
+      { ok: true, works },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (error) {
     return toWorkDiaryErrorResponse(error);
   }

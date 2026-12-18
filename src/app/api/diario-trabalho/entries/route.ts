@@ -13,6 +13,8 @@ import {
   validateWorkDiaryEntryPayload,
 } from "@/lib/diario-trabalho/validators";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request: NextRequest) {
   try {
     const ctx = await requireWorkDiarySession("view");
@@ -33,7 +35,10 @@ export async function GET(request: NextRequest) {
       filters,
     );
 
-    return NextResponse.json({ ok: true, data });
+    return NextResponse.json(
+      { ok: true, data },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (error) {
     return toWorkDiaryErrorResponse(error);
   }

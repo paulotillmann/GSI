@@ -182,6 +182,24 @@ function mapPgError(error: { code?: string; message?: string; details?: string }
     );
   }
 
+  if (isMissingRelationOrColumnError(error)) {
+    console.error(
+      "[diario-trabalho] Tabela ou coluna ausente no Supabase conectado (verifique migrations 0036-0038 e Build variables NEXT_PUBLIC_SUPABASE_*):",
+      error.code,
+      error.message,
+    );
+    throw new AppError(
+      "INTERNAL_ERROR",
+      "O banco de dados conectado ainda não possui as tabelas/colunas atualizadas do Diário de Trabalho (migrations 0036–0038).",
+    );
+  }
+
+  console.error(
+    "[diario-trabalho] Erro Postgres não mapeado:",
+    error.code,
+    error.message,
+    error.details,
+  );
   throw new AppError(
     "INTERNAL_ERROR",
     "Não foi possível concluir a operação no Diário de Trabalho.",

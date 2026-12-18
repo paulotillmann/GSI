@@ -380,7 +380,12 @@ export function WorkDiaryWorksModal({
       }
 
       const wasEditing = Boolean(editingId);
-      const savedName = data.work.name;
+      const savedWork = data.work;
+      const savedName = savedWork.name;
+      const nextWorks = wasEditing
+        ? works.map((item) => (item.id === savedWork.id ? savedWork : item))
+        : [savedWork, ...works];
+      onWorksChanged(nextWorks);
       resetForm();
       await reloadWorks();
       onNotify(
