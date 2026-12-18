@@ -1995,6 +1995,9 @@ export interface Database {
           workday_start_time: string | null;
           workday_end_time: string | null;
           workday_break_minutes: number | null;
+          hourly_rate: number | string | null;
+          overtime_percent: number | string | null;
+          holiday_overtime_percent: number | string | null;
           is_active: boolean;
           created_by: string | null;
           updated_by: string | null;
@@ -2010,6 +2013,9 @@ export interface Database {
           workday_start_time?: string | null;
           workday_end_time?: string | null;
           workday_break_minutes?: number | null;
+          hourly_rate?: number | string | null;
+          overtime_percent?: number | string | null;
+          holiday_overtime_percent?: number | string | null;
           is_active?: boolean;
           created_by?: string | null;
           updated_by?: string | null;
@@ -2025,6 +2031,57 @@ export interface Database {
           workday_start_time?: string | null;
           workday_end_time?: string | null;
           workday_break_minutes?: number | null;
+          hourly_rate?: number | string | null;
+          overtime_percent?: number | string | null;
+          holiday_overtime_percent?: number | string | null;
+          is_active?: boolean;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      work_diary_works: {
+        Row: {
+          id: string;
+          organization_id: string;
+          name: string;
+          start_date: string | null;
+          address: string | null;
+          latitude: number | null;
+          longitude: number | null;
+          google_place_id: string | null;
+          is_active: boolean;
+          created_by: string | null;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          name: string;
+          start_date?: string | null;
+          address?: string | null;
+          latitude?: number | null;
+          longitude?: number | null;
+          google_place_id?: string | null;
+          is_active?: boolean;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          name?: string;
+          start_date?: string | null;
+          address?: string | null;
+          latitude?: number | null;
+          longitude?: number | null;
+          google_place_id?: string | null;
           is_active?: boolean;
           created_by?: string | null;
           updated_by?: string | null;
@@ -2038,10 +2095,15 @@ export interface Database {
           id: string;
           organization_id: string;
           professional_id: string;
+          work_id: string | null;
           work_date: string;
           start_time: string;
           end_time: string | null;
           description: string;
+          overtime_mode: "auto" | "overtime" | "holiday";
+          hourly_rate_snapshot: number | string | null;
+          overtime_percent_snapshot: number | string | null;
+          holiday_overtime_percent_snapshot: number | string | null;
           source: "manual" | "whatsapp";
           external_event_id: string | null;
           created_by: string | null;
@@ -2053,10 +2115,15 @@ export interface Database {
           id?: string;
           organization_id: string;
           professional_id: string;
+          work_id?: string | null;
           work_date: string;
           start_time: string;
           end_time?: string | null;
-          description: string;
+          description?: string;
+          overtime_mode?: "auto" | "overtime" | "holiday";
+          hourly_rate_snapshot?: number | string | null;
+          overtime_percent_snapshot?: number | string | null;
+          holiday_overtime_percent_snapshot?: number | string | null;
           source?: "manual" | "whatsapp";
           external_event_id?: string | null;
           created_by?: string | null;
@@ -2068,10 +2135,15 @@ export interface Database {
           id?: string;
           organization_id?: string;
           professional_id?: string;
+          work_id?: string | null;
           work_date?: string;
           start_time?: string;
           end_time?: string | null;
           description?: string;
+          overtime_mode?: "auto" | "overtime" | "holiday";
+          hourly_rate_snapshot?: number | string | null;
+          overtime_percent_snapshot?: number | string | null;
+          holiday_overtime_percent_snapshot?: number | string | null;
           source?: "manual" | "whatsapp";
           external_event_id?: string | null;
           created_by?: string | null;
@@ -2085,6 +2157,13 @@ export interface Database {
             columns: ["professional_id", "organization_id"];
             isOneToOne: false;
             referencedRelation: "work_diary_professionals";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "work_diary_entries_work_org_fkey";
+            columns: ["work_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "work_diary_works";
             referencedColumns: ["id", "organization_id"];
           },
         ];

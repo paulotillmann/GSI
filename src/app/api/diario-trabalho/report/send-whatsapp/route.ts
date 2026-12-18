@@ -57,6 +57,9 @@ export async function POST(request: NextRequest) {
         ? (body.filters as Record<string, unknown>)
         : body;
 
+    const includeValues =
+      rawFilters.includeValues === true || rawFilters.includeValues === "1";
+
     const filters = normalizeWorkDiaryFilterParams({
       fromDate:
         typeof rawFilters.fromDate === "string" ? rawFilters.fromDate : null,
@@ -65,6 +68,8 @@ export async function POST(request: NextRequest) {
         typeof rawFilters.professionalId === "string"
           ? rawFilters.professionalId
           : null,
+      workId:
+        typeof rawFilters.workId === "string" ? rawFilters.workId : null,
       status: typeof rawFilters.status === "string" ? rawFilters.status : null,
       search: typeof rawFilters.search === "string" ? rawFilters.search : null,
     });
@@ -86,6 +91,9 @@ export async function POST(request: NextRequest) {
     const selectedProf = filters.professionalId
       ? data.professionals.find((p) => p.id === filters.professionalId) ?? null
       : null;
+    const selectedWork = filters.workId
+      ? data.works.find((w) => w.id === filters.workId) ?? null
+      : null;
 
     const pdfBuffer = generateWorkDiaryReportPdfBuffer({
       data,
@@ -94,8 +102,11 @@ export async function POST(request: NextRequest) {
         toDate: data.toDate,
         professionalId: filters.professionalId,
         professionalName: selectedProf?.name ?? null,
+        workId: filters.workId,
+        workName: selectedWork?.name ?? null,
         status: filters.status,
         search: filters.search,
+        includeValues,
       },
     });
 
@@ -107,8 +118,11 @@ export async function POST(request: NextRequest) {
         fromDate: data.fromDate,
         toDate: data.toDate,
         professionalName: selectedProf?.name ?? null,
+        workName: selectedWork?.name ?? null,
         totalEntries: data.summary.totalEntries,
         totalNetMinutes: data.summary.totalNetMinutes,
+        includeValues,
+        totalValue: data.summary.totalValue,
       });
 
     const adminClient = getServerAdminClient();

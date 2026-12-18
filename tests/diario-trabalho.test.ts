@@ -22,12 +22,16 @@ import {
   normalizeWorkDiaryFilterParams,
   validateProfessionalPayload,
   validateWorkDiaryEntryPayload,
+  validateWorkPayload,
   WorkDiaryValidationError,
 } from "@/lib/diario-trabalho/validators";
 import {
   createWorkDiaryProfessional,
+  createWorkDiaryWork,
   deleteWorkDiaryProfessional,
+  deleteWorkDiaryWork,
 } from "@/lib/diario-trabalho/repository";
+import { isValidGooglePlaceId } from "@/lib/diario-trabalho/google-places";
 import {
   parseWorkDiaryChange,
   workDiaryRealtimeTopic,
@@ -36,6 +40,7 @@ import {
   generateWorkDiaryReportPdfBuffer,
   groupWorkDiaryEntriesByProfessional,
 } from "@/lib/diario-trabalho/pdf";
+import { applyDailyOvertimeAndPricing } from "@/lib/diario-trabalho/pricing";
 import {
   buildDefaultWorkDiaryEmailDraft,
   buildDefaultWorkDiaryWhatsappCaption,
@@ -50,6 +55,7 @@ import type { WorkDiaryDashboardData } from "@/lib/diario-trabalho/types";
 const ORG_ID = "11111111-1111-4111-8111-111111111111";
 const USER_ID = "22222222-2222-4222-8222-222222222222";
 const PROF_ID = "33333333-3333-4333-8333-333333333333";
+const WORK_ID = "55555555-5555-4555-8555-555555555555";
 
 function makeAuthCtx(
   role: "administrador" | "usuario",
@@ -128,6 +134,9 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
       workdayStartTime: null,
       workdayEndTime: null,
       workdayBreakMinutes: null,
+      hourlyRate: null,
+      overtimePercent: null,
+      holidayOvertimePercent: null,
       isActive: true,
     });
 
@@ -138,6 +147,9 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
       workdayStartTime: "08:00",
       workdayEndTime: "18:00",
       workdayBreakMinutes: 60,
+      hourlyRate: "35,50",
+      overtimePercent: "50%",
+      holidayOvertimePercent: "100",
     });
     expect(fullWithWorkday).toEqual({
       name: "Marcos Silva",
@@ -146,8 +158,28 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
       workdayStartTime: "08:00",
       workdayEndTime: "18:00",
       workdayBreakMinutes: 60,
+      hourlyRate: "35.50",
+      overtimePercent: "50.00",
+      holidayOvertimePercent: "100.00",
       isActive: true,
     });
+
+    // Valor da hora negativo ou percentual > 500% deve falhar
+    expect(() =>
+      validateProfessionalPayload({
+        name: "Teste",
+        whatsapp: "(34) 99999-1111",
+        hourlyRate: "-10",
+      }),
+    ).toThrow(WorkDiaryValidationError);
+
+    expect(() =>
+      validateProfessionalPayload({
+        name: "Teste",
+        whatsapp: "(34) 99999-1111",
+        overtimePercent: "600",
+      }),
+    ).toThrow(WorkDiaryValidationError);
 
     // CPF inválido deve falhar
     expect(() =>
@@ -197,7 +229,7 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
     ).toThrow(WorkDiaryValidationError);
   });
 
-  it("valida apontamentos do diário permitindo hora de fim opcional e bloqueando fim <= início", () => {
+  it("valida apontamentos do diário permitindo hora de fim e obra opcionais e bloqueando fim <= início", () => {
     const inProgress = validateWorkDiaryEntryPayload({
       professionalId: PROF_ID,
       workDate: "2026-12-02",
@@ -206,15 +238,38 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
       description: "Fazenda Santa Rita — início da montagem do quadro QGBT.",
     });
     expect(inProgress.endTime).toBeNull();
+    expect(inProgress.workId).toBeNull();
 
     const completed = validateWorkDiaryEntryPayload({
       professionalId: PROF_ID,
+      workId: WORK_ID,
       workDate: "2026-12-02",
       startTime: "08:00",
       endTime: "18:00",
       description: "Fazenda Santa Rita — montagem e testes concluídos.",
     });
     expect(completed.endTime).toBe("18:00");
+    expect(completed.workId).toBe(WORK_ID);
+
+    const withoutDescription = validateWorkDiaryEntryPayload({
+      professionalId: PROF_ID,
+      workId: WORK_ID,
+      workDate: "2026-12-02",
+      startTime: "08:00",
+      endTime: "12:00",
+      description: "   ",
+    });
+    expect(withoutDescription.description).toBe("");
+
+    expect(() =>
+      validateWorkDiaryEntryPayload({
+        professionalId: PROF_ID,
+        workId: "obra-invalida",
+        workDate: "2026-12-02",
+        startTime: "08:00",
+        description: "Revisão elétrica",
+      }),
+    ).toThrow(WorkDiaryValidationError);
 
     expect(() =>
       validateWorkDiaryEntryPayload({
@@ -267,6 +322,16 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
       isFullWorkdayMatch: true,
     });
 
+    // Registro estendido que cobre toda a jornada padrão (08:00–20:00) também desconta 60 min
+    expect(
+      computeEntryDuration({ startTime: "08:00", endTime: "20:00" }, prof),
+    ).toEqual({
+      grossMinutes: 720,
+      breakMinutesApplied: 60,
+      netMinutes: 660,
+      isFullWorkdayMatch: true,
+    });
+
     // Registro parcial NÃO desconta o intervalo de almoço
     expect(
       computeEntryDuration({ startTime: "08:00", endTime: "11:30" }, prof),
@@ -276,6 +341,149 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
       netMinutes: 210,
       isFullWorkdayMatch: false,
     });
+  });
+
+  it("calcula horas normais, extras (excedente diário, sábado, domingo/feriado e manual) respeitando snapshot de taxa", () => {
+    const prof = {
+      id: PROF_ID,
+      name: "Marcos Silva",
+      whatsappE164: "+5534999991111",
+      cpf: null,
+      workdayStartTime: "08:00",
+      workdayEndTime: "18:00",
+      workdayBreakMinutes: 60,
+      workdayNetMinutes: 540, // 9h00/dia
+      hourlyRate: 50, // Valor atual reajustado (NÃO deve afetar snapshots antigos de R$ 30)
+      overtimePercent: 50,
+      holidayOvertimePercent: 100,
+      isActive: true,
+      entriesCount: 5,
+      createdAt: "2026-12-01T10:00:00Z",
+      updatedAt: "2026-12-01T10:00:00Z",
+    };
+    const profMap = new Map([[prof.id, prof]]);
+
+    const makeEntry = (
+      overrides: Partial<WorkDiaryDashboardData["entries"][number]> & {
+        id: string;
+        workDate: string;
+        startTime: string;
+        endTime: string | null;
+        netMinutes: number | null;
+      },
+    ): WorkDiaryDashboardData["entries"][number] => ({
+      professionalId: PROF_ID,
+      professionalName: prof.name,
+      professionalWhatsappE164: prof.whatsappE164,
+      professionalIsActive: true,
+      workId: null,
+      workName: null,
+      workIsActive: null,
+      status: overrides.endTime ? "completed" : "in_progress",
+      overtimeMode: "auto",
+      grossMinutes: overrides.netMinutes,
+      breakMinutesApplied: 0,
+      isFullWorkdayMatch: false,
+      regularMinutes: 0,
+      overtimeMinutes: 0,
+      holidayOvertimeMinutes: 0,
+      hourlyRateSnapshot: 30,
+      overtimePercentSnapshot: 50,
+      holidayOvertimePercentSnapshot: 100,
+      regularValue: null,
+      overtimeValue: null,
+      holidayOvertimeValue: null,
+      totalValue: null,
+      description: "",
+      source: "manual",
+      createdAt: "2026-12-02T10:00:00Z",
+      updatedAt: "2026-12-02T10:00:00Z",
+      ...overrides,
+    });
+
+    // Quarta-feira (2026-12-02): 2 turnos somando 11h (4h manhã + 7h tarde) -> 5h normais + 2h extras no 2º turno
+    const morning = makeEntry({
+      id: "w1",
+      workDate: "2026-12-02",
+      startTime: "08:00",
+      endTime: "12:00",
+      netMinutes: 240,
+      workId: "work-a",
+    });
+    const afternoon = makeEntry({
+      id: "w2",
+      workDate: "2026-12-02",
+      startTime: "13:00",
+      endTime: "20:00",
+      netMinutes: 420,
+      workId: "work-b",
+    });
+    // Sábado (2026-12-05): 100% hora extra normal (50%)
+    const saturday = makeEntry({
+      id: "sat1",
+      workDate: "2026-12-05",
+      startTime: "08:00",
+      endTime: "12:00",
+      netMinutes: 240,
+    });
+    // Domingo (2026-12-06): 100% hora extra domingo/feriado (100%)
+    const sunday = makeEntry({
+      id: "sun1",
+      workDate: "2026-12-06",
+      startTime: "08:00",
+      endTime: "12:00",
+      netMinutes: 240,
+    });
+    // Feriado manual na quinta (2026-12-03) e registro legado sem snapshot
+    const holiday = makeEntry({
+      id: "hol1",
+      workDate: "2026-12-03",
+      startTime: "08:00",
+      endTime: "10:00",
+      netMinutes: 120,
+      overtimeMode: "holiday",
+    });
+    const legacy = makeEntry({
+      id: "leg1",
+      workDate: "2026-12-04",
+      startTime: "08:00",
+      endTime: "12:00",
+      netMinutes: 240,
+      hourlyRateSnapshot: null,
+      overtimePercentSnapshot: null,
+      holidayOvertimePercentSnapshot: null,
+    });
+
+    const allContext = [morning, afternoon, saturday, sunday, holiday, legacy];
+
+    // Mesmo filtrando só o turno da tarde (work-b), o excedente diário usa o contexto completo do dia!
+    const [afternoonFiltered] = applyDailyOvertimeAndPricing(
+      [afternoon],
+      allContext,
+      profMap,
+    );
+    expect(afternoonFiltered.regularMinutes).toBe(300); // 5h normais
+    expect(afternoonFiltered.overtimeMinutes).toBe(120); // 2h extras
+    expect(afternoonFiltered.regularValue).toBe(150); // 5 * 30 (snapshot, não 50!)
+    expect(afternoonFiltered.overtimeValue).toBe(90); // 2 * 30 * 1.5
+    expect(afternoonFiltered.totalValue).toBe(240);
+
+    const enriched = applyDailyOvertimeAndPricing(allContext, allContext, profMap);
+    const satRes = enriched.find((e) => e.id === "sat1")!;
+    expect(satRes.regularMinutes).toBe(0);
+    expect(satRes.overtimeMinutes).toBe(240);
+    expect(satRes.totalValue).toBe(180); // 4 * 30 * 1.5
+
+    const sunRes = enriched.find((e) => e.id === "sun1")!;
+    expect(sunRes.holidayOvertimeMinutes).toBe(240);
+    expect(sunRes.totalValue).toBe(240); // 4 * 30 * 2.0
+
+    const holRes = enriched.find((e) => e.id === "hol1")!;
+    expect(holRes.holidayOvertimeMinutes).toBe(120);
+    expect(holRes.totalValue).toBe(120); // 2 * 30 * 2.0
+
+    const legRes = enriched.find((e) => e.id === "leg1")!;
+    expect(legRes.totalValue).toBeNull();
   });
 
   it("calcula presets de período (Hoje, Semana, Mês) e normaliza filtros invertidos", () => {
@@ -298,11 +506,13 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
       toDate: "2026-12-05",
       status: "in_progress",
       professionalId: PROF_ID,
+      workId: WORK_ID,
     });
     expect(swapped.fromDate).toBe("2026-12-05");
     expect(swapped.toDate).toBe("2026-12-20");
     expect(swapped.status).toBe("in_progress");
     expect(swapped.professionalId).toBe(PROF_ID);
+    expect(swapped.workId).toBe(WORK_ID);
 
     const defaults = normalizeWorkDiaryFilterParams({});
     const todayRange = getPeriodRangeForPreset("today");
@@ -322,6 +532,17 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
       op: "insert",
       entity: "work_diary_entries",
       source: "whatsapp",
+    });
+    expect(
+      parseWorkDiaryChange({
+        op: "insert",
+        entity: "work_diary_works",
+        source: null,
+      }),
+    ).toEqual({
+      op: "insert",
+      entity: "work_diary_works",
+      source: null,
     });
     expect(parseWorkDiaryChange({ op: "invalid" })).toBeNull();
 
@@ -380,6 +601,130 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
     });
   });
 
+  it("valida cadastro de obras (nome obrigatório, data de início e endereço/Maps opcionais) e conflitos no repositório", async () => {
+    const minimal = validateWorkPayload({
+      name: "  Fazenda   Santa Rita  ",
+    });
+    expect(minimal).toEqual({
+      name: "Fazenda Santa Rita",
+      startDate: null,
+      address: null,
+      latitude: null,
+      longitude: null,
+      googlePlaceId: null,
+      isActive: true,
+    });
+
+    const fullFromMaps = validateWorkPayload({
+      name: "Condomínio Horizonte",
+      startDate: "2026-12-10",
+      address: "Av. Minas Gerais, 1500 - Araguari, MG",
+      latitude: -18.64561234,
+      longitude: -48.19345678,
+      googlePlaceId: "ChIJN1t_tDeuEmsRUsoyG83frY4",
+    });
+    expect(fullFromMaps).toEqual({
+      name: "Condomínio Horizonte",
+      startDate: "2026-12-10",
+      address: "Av. Minas Gerais, 1500 - Araguari, MG",
+      latitude: -18.6456123,
+      longitude: -48.1934568,
+      googlePlaceId: "ChIJN1t_tDeuEmsRUsoyG83frY4",
+      isActive: true,
+    });
+
+    // Endereço manual sem lat/lng deve ser aceito
+    const manualAddress = validateWorkPayload({
+      name: "Obra Rural KM 12",
+      address: "Estrada Vicinal KM 12, Zona Rural",
+    });
+    expect(manualAddress.latitude).toBeNull();
+    expect(manualAddress.longitude).toBeNull();
+
+    // Latitude sem longitude deve falhar
+    expect(() =>
+      validateWorkPayload({
+        name: "Obra Teste",
+        address: "Rua Central, 100",
+        latitude: -18.64,
+      }),
+    ).toThrow(WorkDiaryValidationError);
+
+    // Coordenadas fora do intervalo geográfico devem falhar
+    expect(() =>
+      validateWorkPayload({
+        name: "Obra Teste",
+        address: "Rua Central, 100",
+        latitude: 120,
+        longitude: -48,
+      }),
+    ).toThrow(WorkDiaryValidationError);
+
+    // Data inválida deve falhar
+    expect(() =>
+      validateWorkPayload({
+        name: "Obra Teste",
+        startDate: "2026-02-31",
+      }),
+    ).toThrow(WorkDiaryValidationError);
+
+    expect(isValidGooglePlaceId("ChIJN1t_tDeuEmsRUsoyG83frY4")).toBe(true);
+    expect(isValidGooglePlaceId("../etc/passwd")).toBe(false);
+
+    const duplicateWorkNameStub = {
+      from: vi.fn(() => ({
+        insert: vi.fn().mockReturnThis(),
+        select: vi.fn().mockReturnThis(),
+        single: vi.fn().mockResolvedValue({
+          data: null,
+          error: {
+            code: "23505",
+            message:
+              "duplicate key value violates unique constraint uq_work_diary_works_org_name_lower",
+          },
+        }),
+      })),
+    } as unknown as SupabaseClient<Database>;
+
+    await expect(
+      createWorkDiaryWork(
+        duplicateWorkNameStub,
+        ORG_ID,
+        USER_ID,
+        validateWorkPayload({ name: "Fazenda Santa Rita" }),
+      ),
+    ).rejects.toBeInstanceOf(WorkDiaryValidationError);
+
+    const fkBlockedWorkDeleteStub = {
+      from: vi.fn(() => ({
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        maybeSingle: vi.fn().mockResolvedValue({
+          data: { id: WORK_ID },
+          error: null,
+        }),
+        delete: vi.fn(() => ({
+          eq: vi.fn(() => ({
+            eq: vi.fn().mockResolvedValue({
+              error: {
+                code: "23503",
+                message:
+                  "violates foreign key constraint work_diary_entries_work_org_fkey",
+              },
+            }),
+          })),
+        })),
+      })),
+    } as unknown as SupabaseClient<Database>;
+
+    await expect(
+      deleteWorkDiaryWork(fkBlockedWorkDeleteStub, ORG_ID, WORK_ID),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      httpStatus: 409,
+    });
+  });
+
   it("gera PDF 1.4 do relatório agrupado por profissional com cabeçalho do Orçamento (sem CPF/origem) e valida helpers de envio", () => {
     const prof2Id = "44444444-4444-4444-8444-444444444444";
     const sampleData: WorkDiaryDashboardData = {
@@ -395,6 +740,9 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
           workdayEndTime: "18:00",
           workdayBreakMinutes: 60,
           workdayNetMinutes: 540,
+          hourlyRate: 30,
+          overtimePercent: 50,
+          holidayOvertimePercent: 100,
           isActive: true,
           entriesCount: 2,
           createdAt: "2026-12-01T10:00:00Z",
@@ -409,10 +757,28 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
           workdayEndTime: null,
           workdayBreakMinutes: null,
           workdayNetMinutes: null,
+          hourlyRate: null,
+          overtimePercent: null,
+          holidayOvertimePercent: null,
           isActive: true,
           entriesCount: 1,
           createdAt: "2026-12-01T10:00:00Z",
           updatedAt: "2026-12-01T10:00:00Z",
+        },
+      ],
+      works: [
+        {
+          id: WORK_ID,
+          name: "Obra Fazenda Santa Rita",
+          startDate: "2026-11-15",
+          address: "Rodovia MG-223, KM 18 - Araguari, MG",
+          latitude: -18.645612,
+          longitude: -48.193456,
+          googlePlaceId: "ChIJTestPlaceId",
+          isActive: true,
+          entriesCount: 1,
+          createdAt: "2026-11-15T10:00:00Z",
+          updatedAt: "2026-11-15T10:00:00Z",
         },
       ],
       entries: [
@@ -422,14 +788,28 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
           professionalName: "Marcos Silva",
           professionalWhatsappE164: "+5534999991111",
           professionalIsActive: true,
+          workId: WORK_ID,
+          workName: "Obra Fazenda Santa Rita",
+          workIsActive: true,
           workDate: "2026-12-02",
           startTime: "08:00",
           endTime: "18:00",
           status: "completed",
+          overtimeMode: "auto",
           grossMinutes: 600,
           breakMinutesApplied: 60,
           netMinutes: 540,
           isFullWorkdayMatch: true,
+          regularMinutes: 540,
+          overtimeMinutes: 0,
+          holidayOvertimeMinutes: 0,
+          hourlyRateSnapshot: 30,
+          overtimePercentSnapshot: 50,
+          holidayOvertimePercentSnapshot: 100,
+          regularValue: 270,
+          overtimeValue: 0,
+          holidayOvertimeValue: 0,
+          totalValue: 270,
           description: "Fazenda Santa Rita - montagem do QGBT",
           source: "whatsapp",
           createdAt: "2026-12-02T11:00:00Z",
@@ -441,14 +821,28 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
           professionalName: "Ana Souza",
           professionalWhatsappE164: "+5534988882222",
           professionalIsActive: true,
+          workId: null,
+          workName: null,
+          workIsActive: null,
           workDate: "2026-12-03",
           startTime: "08:30",
           endTime: null,
           status: "in_progress",
+          overtimeMode: "auto",
           grossMinutes: null,
           breakMinutesApplied: 0,
           netMinutes: null,
           isFullWorkdayMatch: false,
+          regularMinutes: 0,
+          overtimeMinutes: 0,
+          holidayOvertimeMinutes: 0,
+          hourlyRateSnapshot: null,
+          overtimePercentSnapshot: null,
+          holidayOvertimePercentSnapshot: null,
+          regularValue: null,
+          overtimeValue: null,
+          holidayOvertimeValue: null,
+          totalValue: null,
           description: "Condominio Horizonte - passagem de cabos",
           source: "manual",
           createdAt: "2026-12-03T11:30:00Z",
@@ -460,14 +854,28 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
           professionalName: "Marcos Silva",
           professionalWhatsappE164: "+5534999991111",
           professionalIsActive: true,
+          workId: null,
+          workName: null,
+          workIsActive: null,
           workDate: "2026-12-01",
           startTime: "09:00",
           endTime: "12:00",
           status: "completed",
+          overtimeMode: "auto",
           grossMinutes: 180,
           breakMinutesApplied: 0,
           netMinutes: 180,
           isFullWorkdayMatch: false,
+          regularMinutes: 180,
+          overtimeMinutes: 0,
+          holidayOvertimeMinutes: 0,
+          hourlyRateSnapshot: 30,
+          overtimePercentSnapshot: 50,
+          holidayOvertimePercentSnapshot: 100,
+          regularValue: 90,
+          overtimeValue: 0,
+          holidayOvertimeValue: 0,
+          totalValue: 90,
           description: "Obra Centro - vistoria tecnica",
           source: "manual",
           createdAt: "2026-12-01T12:00:00Z",
@@ -476,6 +884,11 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
       ],
       summary: {
         totalNetMinutes: 720,
+        totalRegularMinutes: 720,
+        totalOvertimeMinutes: 0,
+        totalHolidayOvertimeMinutes: 0,
+        totalValue: 360,
+        valuedEntriesCount: 2,
         totalEntries: 3,
         inProgressCount: 1,
         completedCount: 2,
@@ -514,12 +927,31 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
     expect(text).toContain("\\(34\\) 98855-6808");
     expect(text).toContain("Ana Souza");
     expect(text).toContain("Marcos Silva");
+    expect(text).toContain("Obra: Obra Fazenda Santa Rita");
     expect(text).toContain("Fazenda Santa Rita");
     expect(text).toContain("TOTAL GERAL DE HORAS");
     expect(text).toContain("12h00");
-    // Relatório limpo para envio externo: sem CPF
+    // Relatório limpo para envio externo: sem CPF e sem valores em R$ por padrão
     expect(text).not.toContain("52998224725");
     expect(text).not.toContain("529.982.247-25");
+    expect(text).not.toContain("TOTAL GERAL \\(R$\\)");
+    expect(text).not.toContain("360,00");
+
+    // Quando includeValues = true, exibe valores e Total Geral em R$
+    const pdfWithValues = generateWorkDiaryReportPdfBuffer({
+      data: sampleData,
+      filters: {
+        fromDate: "2026-12-01",
+        toDate: "2026-12-03",
+        status: "all",
+        includeValues: true,
+      },
+      generatedAt: new Date("2026-12-03T19:00:00Z"),
+    });
+    const textWithValues = pdfWithValues.toString("latin1");
+    expect(textWithValues).toContain("TOTAL GERAL \\(R$\\)");
+    expect(textWithValues).toContain("360,00");
+    expect(textWithValues).toContain("270,00");
 
     // Helpers de arquivo, query, WhatsApp e E-mail (mailto)
     expect(buildWorkDiaryReportFileName("2026-12-03", "2026-12-03")).toBe(
@@ -528,27 +960,30 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
     expect(buildWorkDiaryReportFileName("2026-12-01", "2026-12-03")).toBe(
       "diario-trabalho-2026-12-01-a-2026-12-03.pdf",
     );
-    expect(
-      buildWorkDiaryReportQueryString(
-        {
-          fromDate: "2026-12-01",
-          toDate: "2026-12-03",
-          professionalId: PROF_ID,
-          status: "completed",
-          search: "Fazenda",
-        },
-        { download: true },
-      ),
-    ).toContain("download=1");
+    const qs = buildWorkDiaryReportQueryString(
+      {
+        fromDate: "2026-12-01",
+        toDate: "2026-12-03",
+        professionalId: PROF_ID,
+        workId: WORK_ID,
+        status: "completed",
+        search: "Fazenda",
+      },
+      { download: true },
+    );
+    expect(qs).toContain("download=1");
+    expect(qs).toContain(`workId=${WORK_ID}`);
 
     const caption = buildDefaultWorkDiaryWhatsappCaption({
       fromDate: "2026-12-01",
       toDate: "2026-12-03",
       professionalName: "Marcos Silva",
+      workName: "Obra Fazenda Santa Rita",
       totalEntries: 2,
       totalNetMinutes: 720,
     });
     expect(caption).toContain("Marcos Silva");
+    expect(caption).toContain("Obra: Obra Fazenda Santa Rita");
     expect(caption).toContain("12h00");
 
     const emailDraft = buildDefaultWorkDiaryEmailDraft({

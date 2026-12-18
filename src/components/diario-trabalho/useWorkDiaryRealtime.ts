@@ -7,7 +7,10 @@ import type { WorkDiarySource } from "@/lib/diario-trabalho/types";
 
 export interface WorkDiaryChangeEvent {
   op: "insert" | "update" | "delete";
-  entity: "work_diary_entries" | "work_diary_professionals";
+  entity:
+    | "work_diary_entries"
+    | "work_diary_professionals"
+    | "work_diary_works";
   source: WorkDiarySource | null;
 }
 
@@ -26,7 +29,8 @@ export function parseWorkDiaryChange(
   if (op !== "insert" && op !== "update" && op !== "delete") return null;
   if (
     entity !== "work_diary_entries" &&
-    entity !== "work_diary_professionals"
+    entity !== "work_diary_professionals" &&
+    entity !== "work_diary_works"
   ) {
     return null;
   }

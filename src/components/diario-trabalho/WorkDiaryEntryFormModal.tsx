@@ -1,9 +1,13 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import type {
-  WorkDiaryEntryView,
-  WorkDiaryProfessionalView,
+import { formatCurrencyBrl } from "@/lib/format/br";
+import {
+  WORK_DIARY_OVERTIME_MODE_LABELS,
+  type WorkDiaryEntryView,
+  type WorkDiaryOvertimeMode,
+  type WorkDiaryProfessionalView,
+  type WorkDiaryWorkView,
 } from "@/lib/diario-trabalho/types";
 import {
   computeEntryDuration,
@@ -13,15 +17,21 @@ import {
   timeToMinutes,
   WORK_DIARY_DESCRIPTION_MAX_LENGTH,
 } from "@/lib/diario-trabalho/validators";
+import {
+  computeSingleEntryPricingPreview,
+  getIsoDateDayOfWeek,
+} from "@/lib/diario-trabalho/pricing";
 
 interface WorkDiaryEntryFormModalProps {
   open: boolean;
   mode: "create" | "edit" | "close";
   entry?: WorkDiaryEntryView | null;
   professionals: WorkDiaryProfessionalView[];
+  works: WorkDiaryWorkView[];
   onClose: () => void;
   onSaved: (entry: WorkDiaryEntryView, mode: "create" | "edit" | "close") => void;
   onOpenProfessionals?: () => void;
+  onOpenWorks?: () => void;
 }
 
 export function WorkDiaryEntryFormModal({
@@ -29,9 +39,11 @@ export function WorkDiaryEntryFormModal({
   mode,
   entry,
   professionals,
+  works,
   onClose,
   onSaved,
   onOpenProfessionals,
+  onOpenWorks,
 }: WorkDiaryEntryFormModalProps) {
   const selectableProfessionals = useMemo(() => {
     const active = professionals.filter((p) => p.isActive);
@@ -49,12 +61,24 @@ export function WorkDiaryEntryFormModal({
     return active;
   }, [professionals, entry]);
 
+  const selectableWorks = useMemo(() => {
+    const active = works.filter((w) => w.isActive);
+    if (entry?.workId && !active.some((w) => w.id === entry.workId)) {
+      const inactiveCurrent = works.find((w) => w.id === entry.workId);
+      if (inactiveCurrent) {
+        return [inactiveCurrent, ...active];
+      }
+    }
+    return active;
+  }, [works, entry]);
+
   const [professionalId, setProfessionalId] = useState(() => {
     if (entry) return entry.professionalId;
     return selectableProfessionals.length === 1
       ? selectableProfessionals[0].id
       : "";
   });
+  const [workId, setWorkId] = useState(() => entry?.workId ?? "");
   const [workDate, setWorkDate] = useState(() =>
     entry ? entry.workDate : getTodayDateIsoSaoPaulo(),
   );
@@ -71,6 +95,9 @@ export function WorkDiaryEntryFormModal({
     }
     return entry.endTime ?? "";
   });
+  const [overtimeMode, setOvertimeMode] = useState<WorkDiaryOvertimeMode>(
+    () => entry?.overtimeMode ?? "auto",
+  );
   const [description, setDescription] = useState(() =>
     entry ? entry.description : "",
   );
@@ -95,6 +122,37 @@ export function WorkDiaryEntryFormModal({
       },
     );
   }, [startTime, endTime, selectedProfessional]);
+
+  const workDateDow = useMemo(
+    () => (workDate ? getIsoDateDayOfWeek(workDate) : 1),
+    [workDate],
+  );
+
+  const pricingPreview = useMemo(() => {
+    if (!durationPreview || durationPreview.netMinutes === null) return null;
+    const keepingOriginalProf = Boolean(
+      entry && entry.professionalId === professionalId,
+    );
+    const effectiveRate = keepingOriginalProf
+      ? entry!.hourlyRateSnapshot
+      : selectedProfessional?.hourlyRate ?? null;
+    const effectiveOtPct = keepingOriginalProf
+      ? entry!.overtimePercentSnapshot
+      : selectedProfessional?.overtimePercent ?? null;
+    const effectiveHolPct = keepingOriginalProf
+      ? entry!.holidayOvertimePercentSnapshot
+      : selectedProfessional?.holidayOvertimePercent ?? null;
+
+    return computeSingleEntryPricingPreview({
+      workDate,
+      netMinutes: durationPreview.netMinutes,
+      overtimeMode,
+      workdayNetMinutes: selectedProfessional?.workdayNetMinutes ?? null,
+      hourlyRate: effectiveRate,
+      overtimePercent: effectiveOtPct,
+      holidayOvertimePercent: effectiveHolPct,
+    });
+  }, [durationPreview, entry, professionalId, selectedProfessional, workDate, overtimeMode]);
 
   if (!open) return null;
 
@@ -141,9 +199,11 @@ export function WorkDiaryEntryFormModal({
     try {
       const payload = {
         professionalId,
+        workId: workId.trim() || null,
         workDate,
         startTime,
         endTime: endTime.trim() || null,
+        overtimeMode,
         description,
       };
 
@@ -301,6 +361,85 @@ export function WorkDiaryEntryFormModal({
                 </label>
               </div>
 
+              <div className="formgrid">
+                <div className="field">
+                  <div className="quote-notes-head">
+                    <label
+                      htmlFor="work-diary-entry-work"
+                      className="quote-notes-head__label"
+                    >
+                      Obra de trabalho (opcional)
+                    </label>
+                    {onOpenWorks ? (
+                      <button
+                        type="button"
+                        className="btn btn--sm"
+                        onClick={() => {
+                          onClose();
+                          onOpenWorks();
+                        }}
+                        disabled={submitting}
+                      >
+                        + Gerenciar obras
+                      </button>
+                    ) : null}
+                  </div>
+                  <select
+                    id="work-diary-entry-work"
+                    className={`select ${fieldErrors.workId ? "is-bad" : ""}`}
+                    value={workId}
+                    onChange={(e) => {
+                      setWorkId(e.target.value);
+                      clearFieldError("workId");
+                    }}
+                    disabled={submitting}
+                  >
+                    <option value="">Sem obra vinculada</option>
+                    {selectableWorks.map((work) => (
+                      <option key={work.id} value={work.id}>
+                        {work.name}
+                        {!work.isActive ? " (inativa)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                  {fieldErrors.workId ? (
+                    <small className="bad">{fieldErrors.workId}</small>
+                  ) : null}
+                </div>
+
+                <label className="field">
+                  <span>Regime de horas</span>
+                  <select
+                    className={`select ${fieldErrors.overtimeMode ? "is-bad" : ""}`}
+                    value={overtimeMode}
+                    onChange={(e) => {
+                      setOvertimeMode(e.target.value as WorkDiaryOvertimeMode);
+                      clearFieldError("overtimeMode");
+                    }}
+                    disabled={submitting}
+                  >
+                    {(
+                      ["auto", "overtime", "holiday"] as const
+                    ).map((opt) => (
+                      <option key={opt} value={opt}>
+                        {WORK_DIARY_OVERTIME_MODE_LABELS[opt]}
+                      </option>
+                    ))}
+                  </select>
+                  {fieldErrors.overtimeMode ? (
+                    <small className="bad">{fieldErrors.overtimeMode}</small>
+                  ) : overtimeMode === "auto" && workDateDow === 0 ? (
+                    <small className="muted">
+                      Domingo: aplica automaticamente % de domingo/feriado.
+                    </small>
+                  ) : overtimeMode === "auto" && workDateDow === 6 ? (
+                    <small className="muted">
+                      Sábado: aplica automaticamente % de hora extra normal.
+                    </small>
+                  ) : null}
+                </label>
+              </div>
+
               <div className="work-diary-time-block">
                 <div className="work-diary-time-block__head">
                   <span className="work-diary-time-block__label">
@@ -376,8 +515,38 @@ export function WorkDiaryEntryFormModal({
                     </span>
                     {durationPreview.breakMinutesApplied > 0 ? (
                       <span className="muted">
-                        (Dia todo: {formatMinutesToHoursLabel(durationPreview.grossMinutes ?? 0)}{" "}
-                        − {durationPreview.breakMinutesApplied} min de intervalo)
+                        (−{durationPreview.breakMinutesApplied} min de intervalo)
+                      </span>
+                    ) : null}
+                    {pricingPreview && pricingPreview.holidayOvertimeMinutes > 0 ? (
+                      <span className="muted">
+                        · Dom./Fer.:{" "}
+                        <strong>
+                          {formatMinutesToHoursLabel(
+                            pricingPreview.holidayOvertimeMinutes,
+                          )}
+                        </strong>
+                      </span>
+                    ) : pricingPreview && pricingPreview.overtimeMinutes > 0 ? (
+                      <span className="muted">
+                        ·{" "}
+                        {pricingPreview.regularMinutes > 0
+                          ? `${formatMinutesToHoursLabel(pricingPreview.regularMinutes)} normal + `
+                          : ""}
+                        <strong>
+                          {formatMinutesToHoursLabel(
+                            pricingPreview.overtimeMinutes,
+                          )}{" "}
+                          extra
+                        </strong>
+                      </span>
+                    ) : null}
+                    {pricingPreview && pricingPreview.totalValue !== null ? (
+                      <span>
+                        · Valor estimado:{" "}
+                        <strong className="num">
+                          {formatCurrencyBrl(pricingPreview.totalValue)}
+                        </strong>
                       </span>
                     ) : null}
                   </div>
@@ -390,7 +559,7 @@ export function WorkDiaryEntryFormModal({
                     htmlFor="work-diary-description"
                     className="quote-notes-head__label"
                   >
-                    Descritivo do trabalho (local e atividades) *
+                    Descritivo do trabalho (opcional)
                   </label>
                   <small className="muted">
                     {descLength.toLocaleString("pt-BR")} /{" "}
@@ -406,10 +575,9 @@ export function WorkDiaryEntryFormModal({
                     setDescription(e.target.value);
                     clearFieldError("description");
                   }}
-                  placeholder="Ex.: Fazenda Santa Rita — instalação do quadro de comando do poço artesiano e testes de carga..."
+                  placeholder="Ex.: Instalação do quadro de comando do poço artesiano e testes de carga..."
                   maxLength={WORK_DIARY_DESCRIPTION_MAX_LENGTH}
                   disabled={submitting}
-                  required
                 />
                 {fieldErrors.description ? (
                   <small className="bad">{fieldErrors.description}</small>

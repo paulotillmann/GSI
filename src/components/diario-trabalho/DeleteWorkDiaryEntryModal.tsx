@@ -101,16 +101,23 @@ export function DeleteWorkDiaryEntryModal({
               <div className="muted" style={{ fontSize: "var(--fs-xs)", marginBottom: 6 }}>
                 {formatDateBrFromIso(entry.workDate)} · {entry.startTime}
                 {entry.endTime ? ` às ${entry.endTime}` : " (Em andamento)"}
+                {entry.workName ? ` · Obra: ${entry.workName}` : ""}
               </div>
-              <div
-                style={{
-                  fontSize: "var(--fs-sm)",
-                  whiteSpace: "pre-wrap",
-                  wordBreak: "break-word",
-                }}
-              >
-                {entry.description}
-              </div>
+              {entry.description.trim() ? (
+                <div
+                  style={{
+                    fontSize: "var(--fs-sm)",
+                    whiteSpace: "pre-wrap",
+                    wordBreak: "break-word",
+                  }}
+                >
+                  {entry.description}
+                </div>
+              ) : (
+                <div className="muted" style={{ fontSize: "var(--fs-sm)" }}>
+                  Sem descritivo informado.
+                </div>
+              )}
             </div>
           </div>
 

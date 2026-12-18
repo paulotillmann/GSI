@@ -1,4 +1,4 @@
-import { formatDateTimeBr } from "@/lib/format/br";
+import { formatCurrencyBrl, formatDateTimeBr } from "@/lib/format/br";
 import { COMMERCIAL_COMPANY_PROFILE } from "@/lib/comercial/company-profile";
 import {
   CONTENT_WIDTH,
@@ -23,6 +23,7 @@ import {
   WORK_DIARY_STATUS_LABELS,
   type WorkDiaryReportFilters,
 } from "@/lib/diario-trabalho/report";
+import { roundMoneyBrl } from "@/lib/diario-trabalho/pricing";
 
 export interface WorkDiaryProfessionalGroup {
   professionalId: string;
@@ -30,6 +31,10 @@ export interface WorkDiaryProfessionalGroup {
   professionalIsActive: boolean;
   entries: WorkDiaryEntryView[];
   totalNetMinutes: number;
+  totalOvertimeMinutes: number;
+  totalHolidayOvertimeMinutes: number;
+  totalValue: number;
+  valuedEntriesCount: number;
   completedCount: number;
   inProgressCount: number;
 }
@@ -52,6 +57,10 @@ export function groupWorkDiaryEntriesByProfessional(
         professionalIsActive: entry.professionalIsActive,
         entries: [],
         totalNetMinutes: 0,
+        totalOvertimeMinutes: 0,
+        totalHolidayOvertimeMinutes: 0,
+        totalValue: 0,
+        valuedEntriesCount: 0,
         completedCount: 0,
         inProgressCount: 0,
       };
@@ -64,6 +73,12 @@ export function groupWorkDiaryEntriesByProfessional(
     } else {
       group.completedCount += 1;
       group.totalNetMinutes += entry.netMinutes ?? 0;
+      group.totalOvertimeMinutes += entry.overtimeMinutes;
+      group.totalHolidayOvertimeMinutes += entry.holidayOvertimeMinutes;
+      if (entry.totalValue !== null) {
+        group.totalValue = roundMoneyBrl(group.totalValue + entry.totalValue);
+        group.valuedEntriesCount += 1;
+      }
     }
   }
 
@@ -96,6 +111,7 @@ export function generateWorkDiaryReportPdfBuffer(params: {
   generatedAt?: Date;
 }): Buffer {
   const { data, filters } = params;
+  const includeValues = Boolean(filters.includeValues);
   const generatedAt = params.generatedAt ?? new Date();
   const emittedLabel = formatDateTimeBr(generatedAt);
   const periodLabel = formatReportPeriodLabel(data.fromDate, data.toDate);
@@ -196,10 +212,14 @@ export function generateWorkDiaryReportPdfBuffer(params: {
         ? "1 registro"
         : `${group.entries.length} registros`;
     const hoursPart = formatMinutesToHoursLabel(group.totalNetMinutes);
+    const valuePart =
+      includeValues && group.valuedEntriesCount > 0
+        ? ` · ${formatCurrencyBrl(group.totalValue)}`
+        : "";
     const rightMeta =
       group.inProgressCount > 0
-        ? `${countLabel} · ${hoursPart} · ${group.inProgressCount} em andamento`
-        : `${countLabel} · ${hoursPart}`;
+        ? `${countLabel} · ${hoursPart}${valuePart} · ${group.inProgressCount} em andamento`
+        : `${countLabel} · ${hoursPart}${valuePart}`;
 
     canvas.drawRect(MARGIN_X, cursorY, CONTENT_WIDTH, 24, {
       fillGray: 0.93,
@@ -240,11 +260,19 @@ export function generateWorkDiaryReportPdfBuffer(params: {
       size: 8.2,
       gray: 0.98,
     });
-    canvas.drawText("Descritivo do trabalho", MARGIN_X + 242, cursorY + 5.5, {
+    canvas.drawText("Obra / Descritivo do trabalho", MARGIN_X + 242, cursorY + 5.5, {
       font: "F2",
       size: 8.2,
       gray: 0.98,
     });
+    if (includeValues) {
+      canvas.drawText("Valor", MARGIN_X + CONTENT_WIDTH - 8, cursorY + 5.5, {
+        font: "F2",
+        size: 8.2,
+        gray: 0.98,
+        align: "right",
+      });
+    }
     cursorY += 22;
   };
 
@@ -270,11 +298,15 @@ export function generateWorkDiaryReportPdfBuffer(params: {
   const selectedProfLabel = filters.professionalName?.trim()
     ? filters.professionalName.trim()
     : "Todos os profissionais";
+  const selectedWorkLabel = filters.workName?.trim()
+    ? filters.workName.trim()
+    : "Todas as obras";
   const statusLabel = WORK_DIARY_STATUS_LABELS[filters.status] ?? "Todos";
 
   const leftFilterLines: string[] = [
     `Período: ${periodLabel}   |   Status: ${statusLabel}`,
     `Profissional: ${selectedProfLabel}`,
+    `Obra: ${selectedWorkLabel}`,
   ];
   if (filters.search?.trim()) {
     leftFilterLines.push(`Busca aplicada: "${filters.search.trim().slice(0, 60)}"`);
@@ -285,6 +317,11 @@ export function generateWorkDiaryReportPdfBuffer(params: {
     `Registros: ${data.summary.totalEntries} (${data.summary.completedCount} concluídos, ${data.summary.inProgressCount} em andamento)`,
     `Profissionais listados: ${groups.length}`,
   ];
+  if (includeValues && data.summary.valuedEntriesCount > 0) {
+    rightSummaryLines.push(
+      `Valor total estimado: ${formatCurrencyBrl(data.summary.totalValue)}`,
+    );
+  }
 
   const metaLineCount = Math.max(leftFilterLines.length, rightSummaryLines.length);
   const filterBoxHeight = 20 + metaLineCount * 13;
@@ -343,12 +380,37 @@ export function generateWorkDiaryReportPdfBuffer(params: {
       drawProfessionalSectionHeader(group, false);
 
       group.entries.forEach((entry, idx) => {
-        const descLines = wrapText(entry.description, 52);
-        const safeDescLines = descLines.length > 0 ? descLines : ["-"];
-        const hasBreakSubline = entry.breakMinutesApplied > 0;
+        const workWrapLimit = includeValues ? 35 : 48;
+        const descWrapLimit = includeValues ? 38 : 52;
+        const workLines = entry.workName
+          ? wrapText(`Obra: ${entry.workName}`, workWrapLimit)
+          : [];
+        const trimmedDesc = entry.description.trim();
+        const descLines = trimmedDesc ? wrapText(trimmedDesc, descWrapLimit) : [];
+        const safeDescLines =
+          descLines.length > 0
+            ? descLines
+            : workLines.length > 0
+              ? []
+              : ["-"];
+
+        const durationSublines: string[] = [];
+        if (entry.breakMinutesApplied > 0) {
+          durationSublines.push(`Dia todo (-${entry.breakMinutesApplied}m)`);
+        }
+        if (entry.holidayOvertimeMinutes > 0) {
+          durationSublines.push(
+            `Dom/Fer ${formatMinutesToHoursLabel(entry.holidayOvertimeMinutes)}`,
+          );
+        } else if (entry.overtimeMinutes > 0) {
+          durationSublines.push(
+            `Extra ${formatMinutesToHoursLabel(entry.overtimeMinutes)}`,
+          );
+        }
+
         const textLinesCount = Math.max(
-          safeDescLines.length,
-          hasBreakSubline ? 2 : 1,
+          workLines.length + safeDescLines.length,
+          1 + durationSublines.length,
         );
         const rowHeight = Math.max(22, 10 + textLinesCount * 11.5);
 
@@ -389,23 +451,47 @@ export function generateWorkDiaryReportPdfBuffer(params: {
             rowTextY,
             { font: "F2", size: 8.4, gray: 0.1 },
           );
-          if (hasBreakSubline) {
+          durationSublines.forEach((sub, subIdx) => {
             canvas.drawText(
-              `Dia todo (-${entry.breakMinutesApplied}m)`,
+              sub,
               MARGIN_X + 164,
-              rowTextY + 11,
+              rowTextY + 11 + subIdx * 10,
               { font: "F1", size: 7.2, gray: 0.42 },
             );
-          }
+          });
         }
 
-        safeDescLines.forEach((line, lineIdx) => {
+        workLines.forEach((line, lineIdx) => {
           canvas.drawText(line, MARGIN_X + 242, rowTextY + lineIdx * 11.5, {
-            font: "F1",
+            font: "F2",
             size: 8.2,
-            gray: 0.16,
+            gray: 0.08,
           });
         });
+
+        safeDescLines.forEach((line, lineIdx) => {
+          canvas.drawText(
+            line,
+            MARGIN_X + 242,
+            rowTextY + (workLines.length + lineIdx) * 11.5,
+            {
+              font: "F1",
+              size: 8.2,
+              gray: 0.16,
+            },
+          );
+        });
+
+        if (includeValues) {
+          const valLabel =
+            entry.totalValue !== null ? formatCurrencyBrl(entry.totalValue) : "-";
+          canvas.drawText(valLabel, MARGIN_X + CONTENT_WIDTH - 8, rowTextY, {
+            font: entry.totalValue !== null ? "F2" : "F1",
+            size: 8.2,
+            gray: entry.totalValue !== null ? 0.1 : 0.45,
+            align: "right",
+          });
+        }
 
         cursorY += rowHeight;
         canvas.drawLine(MARGIN_X, cursorY, MARGIN_X + CONTENT_WIDTH, cursorY, 0.9);
@@ -423,10 +509,14 @@ export function generateWorkDiaryReportPdfBuffer(params: {
         cursorY + 6.5,
         { font: "F2", size: 8.4, gray: 0.14 },
       );
+      const subtotalValuePart =
+        includeValues && group.valuedEntriesCount > 0
+          ? `  |  ${formatCurrencyBrl(group.totalValue)}`
+          : "";
       const subtotalRight =
         group.inProgressCount > 0
-          ? `${group.completedCount} concluído(s) · ${group.inProgressCount} em andamento  |  Total: ${formatMinutesToHoursLabel(group.totalNetMinutes)}`
-          : `${group.completedCount} concluído(s)  |  Total: ${formatMinutesToHoursLabel(group.totalNetMinutes)}`;
+          ? `${group.completedCount} concluído(s) · ${group.inProgressCount} em andamento  |  Total: ${formatMinutesToHoursLabel(group.totalNetMinutes)}${subtotalValuePart}`
+          : `${group.completedCount} concluído(s)  |  Total: ${formatMinutesToHoursLabel(group.totalNetMinutes)}${subtotalValuePart}`;
       canvas.drawText(
         subtotalRight,
         MARGIN_X + CONTENT_WIDTH - 10,
@@ -439,8 +529,9 @@ export function generateWorkDiaryReportPdfBuffer(params: {
   }
 
   // 4. Bloco de Total Geral no encerramento
-  ensureSpace(74);
-  const totalBoxWidth = 260;
+  const showTotalValueBand = includeValues && data.summary.valuedEntriesCount > 0;
+  ensureSpace(showTotalValueBand ? 98 : 74);
+  const totalBoxWidth = 270;
   const totalBoxX = MARGIN_X + CONTENT_WIDTH - totalBoxWidth;
 
   canvas.drawRect(totalBoxX, cursorY, totalBoxWidth, 42, {
@@ -486,6 +577,24 @@ export function generateWorkDiaryReportPdfBuffer(params: {
     cursorY + 6.5,
     { font: "F2", size: 10.5, gray: 0.98, align: "right" },
   );
+
+  if (showTotalValueBand) {
+    cursorY += 24;
+    canvas.drawRect(totalBoxX, cursorY, totalBoxWidth, 24, {
+      fillRgb: [0.941, 0.329, 0.102],
+    });
+    canvas.drawText("TOTAL GERAL (R$)", totalBoxX + 10, cursorY + 7, {
+      font: "F2",
+      size: 8.8,
+      gray: 0.98,
+    });
+    canvas.drawText(
+      formatCurrencyBrl(data.summary.totalValue),
+      totalBoxX + totalBoxWidth - 10,
+      cursorY + 6.5,
+      { font: "F2", size: 10.5, gray: 0.98, align: "right" },
+    );
+  }
 
   // 5. Rodapé com numeração de páginas em todas as páginas
   const totalPages = canvas.pageCount;

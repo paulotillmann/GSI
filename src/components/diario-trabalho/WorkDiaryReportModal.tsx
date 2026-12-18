@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { formatPhoneBr } from "@/lib/format/br";
+import { formatCurrencyBrl, formatPhoneBr } from "@/lib/format/br";
 import type {
   WorkDiaryProfessionalView,
   WorkDiarySummary,
@@ -40,6 +40,7 @@ export function WorkDiaryReportModal({
   onNotify,
 }: WorkDiaryReportModalProps) {
   const [channel, setChannel] = useState<SendChannel>("whatsapp");
+  const [includeValues, setIncludeValues] = useState(false);
 
   // WhatsApp
   const [phone, setPhone] = useState("");
@@ -48,8 +49,11 @@ export function WorkDiaryReportModal({
       fromDate: filters.fromDate,
       toDate: filters.toDate,
       professionalName: filters.professionalName,
+      workName: filters.workName,
       totalEntries: summary.totalEntries,
       totalNetMinutes: summary.totalNetMinutes,
+      includeValues: false,
+      totalValue: summary.totalValue,
     }),
   );
 
@@ -58,8 +62,11 @@ export function WorkDiaryReportModal({
     fromDate: filters.fromDate,
     toDate: filters.toDate,
     professionalName: filters.professionalName,
+    workName: filters.workName,
     totalEntries: summary.totalEntries,
     totalNetMinutes: summary.totalNetMinutes,
+    includeValues: false,
+    totalValue: summary.totalValue,
   });
   const [emailTo, setEmailTo] = useState("");
   const [emailSubject, setEmailSubject] = useState(defaultEmail.subject);
@@ -71,13 +78,44 @@ export function WorkDiaryReportModal({
 
   if (!open) return null;
 
+  const effectiveFilters: WorkDiaryReportFilters = {
+    ...filters,
+    includeValues,
+  };
   const fileName = buildWorkDiaryReportFileName(
     filters.fromDate,
     filters.toDate,
   );
   const periodLabel = formatReportPeriodLabel(filters.fromDate, filters.toDate);
-  const previewUrl = `/api/diario-trabalho/report/pdf?${buildWorkDiaryReportQueryString(filters)}`;
-  const downloadUrl = `/api/diario-trabalho/report/pdf?${buildWorkDiaryReportQueryString(filters, { download: true })}`;
+  const previewUrl = `/api/diario-trabalho/report/pdf?${buildWorkDiaryReportQueryString(effectiveFilters)}`;
+  const downloadUrl = `/api/diario-trabalho/report/pdf?${buildWorkDiaryReportQueryString(effectiveFilters, { download: true })}`;
+
+  function handleToggleIncludeValues(checked: boolean) {
+    setIncludeValues(checked);
+    setCaption(
+      buildDefaultWorkDiaryWhatsappCaption({
+        fromDate: filters.fromDate,
+        toDate: filters.toDate,
+        professionalName: filters.professionalName,
+        workName: filters.workName,
+        totalEntries: summary.totalEntries,
+        totalNetMinutes: summary.totalNetMinutes,
+        includeValues: checked,
+        totalValue: summary.totalValue,
+      }),
+    );
+    const nextEmail = buildDefaultWorkDiaryEmailDraft({
+      fromDate: filters.fromDate,
+      toDate: filters.toDate,
+      professionalName: filters.professionalName,
+      workName: filters.workName,
+      totalEntries: summary.totalEntries,
+      totalNetMinutes: summary.totalNetMinutes,
+      includeValues: checked,
+      totalValue: summary.totalValue,
+    });
+    setEmailBody(nextEmail.body);
+  }
 
   async function triggerPdfDownload(): Promise<boolean> {
     setErrorMessage(null);
@@ -145,8 +183,10 @@ export function WorkDiaryReportModal({
               fromDate: filters.fromDate,
               toDate: filters.toDate,
               professionalId: filters.professionalId ?? "all",
+              workId: filters.workId ?? "all",
               status: filters.status,
               search: filters.search ?? "",
+              includeValues,
             },
           }),
         },
@@ -262,6 +302,11 @@ export function WorkDiaryReportModal({
                       ? `Profissional: ${filters.professionalName}`
                       : "Todos os profissionais"}
                   </StatusPill>
+                  {filters.workName ? (
+                    <StatusPill tone="neutral" plain>
+                      Obra: {filters.workName}
+                    </StatusPill>
+                  ) : null}
                   {filters.status !== "all" ? (
                     <StatusPill tone="neutral" plain>
                       Status: {WORK_DIARY_STATUS_LABELS[filters.status]}
@@ -293,8 +338,33 @@ export function WorkDiaryReportModal({
                       </span>
                     </>
                   ) : null}
+                  {includeValues && summary.valuedEntriesCount > 0 ? (
+                    <>
+                      <span>•</span>
+                      <span>
+                        Valor:{" "}
+                        <strong className="num">
+                          {formatCurrencyBrl(summary.totalValue)}
+                        </strong>
+                      </span>
+                    </>
+                  ) : null}
                 </div>
                 <small className="muted">Arquivo: {fileName}</small>
+                <label className="work-diary-report-toggle">
+                  <input
+                    type="checkbox"
+                    checked={includeValues}
+                    onChange={(e) => handleToggleIncludeValues(e.target.checked)}
+                    disabled={busy}
+                  />
+                  <span>
+                    Incluir valores (R$) no PDF{" "}
+                    <small className="muted">
+                      (desmarque ao enviar para clientes)
+                    </small>
+                  </span>
+                </label>
               </div>
 
               <div className="work-diary-report-summary__actions">

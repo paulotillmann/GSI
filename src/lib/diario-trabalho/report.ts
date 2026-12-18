@@ -1,4 +1,4 @@
-import { normalizePhoneBrE164 } from "@/lib/format/br";
+import { formatCurrencyBrl, normalizePhoneBrE164 } from "@/lib/format/br";
 import { COMMERCIAL_COMPANY_PROFILE } from "@/lib/comercial/company-profile";
 import type { WorkDiaryStatusFilter } from "@/lib/diario-trabalho/types";
 import {
@@ -18,8 +18,11 @@ export interface WorkDiaryReportFilters {
   toDate: string;
   professionalId?: string;
   professionalName?: string | null;
+  workId?: string;
+  workName?: string | null;
   status: WorkDiaryStatusFilter;
   search?: string;
+  includeValues?: boolean;
 }
 
 export function formatReportPeriodLabel(fromDate: string, toDate: string): string {
@@ -49,11 +52,17 @@ export function buildWorkDiaryReportQueryString(
   if (filters.professionalId && filters.professionalId !== "all") {
     sp.set("professionalId", filters.professionalId);
   }
+  if (filters.workId && filters.workId !== "all") {
+    sp.set("workId", filters.workId);
+  }
   if (filters.status && filters.status !== "all") {
     sp.set("status", filters.status);
   }
   if (filters.search?.trim()) {
     sp.set("search", filters.search.trim());
+  }
+  if (filters.includeValues) {
+    sp.set("includeValues", "1");
   }
   if (options?.download) {
     sp.set("download", "1");
@@ -65,19 +74,27 @@ export function buildDefaultWorkDiaryWhatsappCaption(params: {
   fromDate: string;
   toDate: string;
   professionalName?: string | null;
+  workName?: string | null;
   totalEntries: number;
   totalNetMinutes: number;
+  includeValues?: boolean;
+  totalValue?: number;
 }): string {
   const period = formatReportPeriodLabel(params.fromDate, params.toDate);
   const profLine = params.professionalName
     ? `\nProfissional: ${params.professionalName}`
     : "";
+  const workLine = params.workName ? `\nObra: ${params.workName}` : "";
   const countLabel =
     params.totalEntries === 1 ? "1 registro" : `${params.totalEntries} registros`;
+  const valuePart =
+    params.includeValues && typeof params.totalValue === "number"
+      ? ` · Total: ${formatCurrencyBrl(params.totalValue)}`
+      : "";
 
   return (
-    `Olá! Segue em anexo o relatório do Diário de Trabalho (${period}).${profLine}\n` +
-    `Resumo: ${countLabel} · Total trabalhado: ${formatMinutesToHoursLabel(params.totalNetMinutes)}.\n` +
+    `Olá! Segue em anexo o relatório do Diário de Trabalho (${period}).${profLine}${workLine}\n` +
+    `Resumo: ${countLabel} · Total trabalhado: ${formatMinutesToHoursLabel(params.totalNetMinutes)}${valuePart}.\n` +
     `${COMMERCIAL_COMPANY_PROFILE.name}`
   );
 }
@@ -86,17 +103,28 @@ export function buildDefaultWorkDiaryEmailDraft(params: {
   fromDate: string;
   toDate: string;
   professionalName?: string | null;
+  workName?: string | null;
   totalEntries: number;
   totalNetMinutes: number;
+  includeValues?: boolean;
+  totalValue?: number;
 }): { subject: string; body: string } {
   const period = formatReportPeriodLabel(params.fromDate, params.toDate);
-  const subject = params.professionalName
-    ? `Relatório Diário de Trabalho — ${params.professionalName} (${period})`
+  const subjectScope = [params.professionalName, params.workName]
+    .filter((v): v is string => Boolean(v && v.trim()))
+    .join(" · ");
+  const subject = subjectScope
+    ? `Relatório Diário de Trabalho — ${subjectScope} (${period})`
     : `Relatório Diário de Trabalho (${period})`;
 
   const profLine = params.professionalName
     ? `Profissional: ${params.professionalName}\n`
     : "";
+  const workLine = params.workName ? `Obra: ${params.workName}\n` : "";
+  const valueLine =
+    params.includeValues && typeof params.totalValue === "number"
+      ? `Valor total: ${formatCurrencyBrl(params.totalValue)}\n`
+      : "";
   const countLabel =
     params.totalEntries === 1 ? "1 registro" : `${params.totalEntries} registros`;
 
@@ -104,8 +132,10 @@ export function buildDefaultWorkDiaryEmailDraft(params: {
     `Olá,\n\n` +
     `Segue em anexo o relatório do Diário de Trabalho referente ao período ${period}.\n\n` +
     `${profLine}` +
+    `${workLine}` +
     `Registros: ${countLabel}\n` +
-    `Total de horas trabalhadas: ${formatMinutesToHoursLabel(params.totalNetMinutes)}\n\n` +
+    `Total de horas trabalhadas: ${formatMinutesToHoursLabel(params.totalNetMinutes)}\n` +
+    `${valueLine}\n` +
     `Atenciosamente,\n` +
     `${COMMERCIAL_COMPANY_PROFILE.name}\n` +
     `Telefone: ${COMMERCIAL_COMPANY_PROFILE.phone}`;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatPhoneBr } from "@/lib/format/br";
+import { formatCurrencyBrl, formatPhoneBr } from "@/lib/format/br";
 import {
   WORK_DIARY_SOURCE_LABELS,
   type WorkDiaryDashboardData,
@@ -9,6 +9,7 @@ import {
   type WorkDiaryPeriodPreset,
   type WorkDiaryProfessionalView,
   type WorkDiaryStatusFilter,
+  type WorkDiaryWorkView,
 } from "@/lib/diario-trabalho/types";
 import {
   formatDateBrFromIso,
@@ -18,6 +19,7 @@ import {
 import { EmptyState, StatusPill } from "@/components/ds/StatusStates";
 import { WorkDiaryEntryFormModal } from "@/components/diario-trabalho/WorkDiaryEntryFormModal";
 import { WorkDiaryProfessionalsModal } from "@/components/diario-trabalho/WorkDiaryProfessionalsModal";
+import { WorkDiaryWorksModal } from "@/components/diario-trabalho/WorkDiaryWorksModal";
 import { DeleteWorkDiaryEntryModal } from "@/components/diario-trabalho/DeleteWorkDiaryEntryModal";
 import { WorkDiaryReportModal } from "@/components/diario-trabalho/WorkDiaryReportModal";
 import { useWorkDiaryRealtime } from "@/components/diario-trabalho/useWorkDiaryRealtime";
@@ -49,6 +51,7 @@ export function WorkDiaryClient({
   const [fromDate, setFromDate] = useState(initialData.fromDate);
   const [toDate, setToDate] = useState(initialData.toDate);
   const [professionalFilter, setProfessionalFilter] = useState("all");
+  const [workFilter, setWorkFilter] = useState("all");
   const [statusFilter, setStatusFilter] =
     useState<WorkDiaryStatusFilter>("all");
   const [search, setSearch] = useState("");
@@ -63,6 +66,7 @@ export function WorkDiaryClient({
     null,
   );
   const [professionalsModalOpen, setProfessionalsModalOpen] = useState(false);
+  const [worksModalOpen, setWorksModalOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [deletingEntry, setDeletingEntry] = useState<WorkDiaryEntryView | null>(
     null,
@@ -86,6 +90,7 @@ export function WorkDiaryClient({
       fromDate?: string;
       toDate?: string;
       professionalId?: string;
+      workId?: string;
       status?: WorkDiaryStatusFilter;
       search?: string;
       silent?: boolean;
@@ -93,6 +98,7 @@ export function WorkDiaryClient({
       const nextFrom = overrides?.fromDate ?? fromDate;
       const nextTo = overrides?.toDate ?? toDate;
       const nextProf = overrides?.professionalId ?? professionalFilter;
+      const nextWork = overrides?.workId ?? workFilter;
       const nextStatus = overrides?.status ?? statusFilter;
       const nextSearch = overrides?.search ?? search;
 
@@ -109,6 +115,7 @@ export function WorkDiaryClient({
         if (nextFrom) sp.set("fromDate", nextFrom);
         if (nextTo) sp.set("toDate", nextTo);
         if (nextProf && nextProf !== "all") sp.set("professionalId", nextProf);
+        if (nextWork && nextWork !== "all") sp.set("workId", nextWork);
         if (nextStatus !== "all") sp.set("status", nextStatus);
         if (nextSearch.trim()) sp.set("search", nextSearch.trim());
 
@@ -145,7 +152,7 @@ export function WorkDiaryClient({
         }
       }
     },
-    [fromDate, toDate, professionalFilter, statusFilter, search, notify],
+    [fromDate, toDate, professionalFilter, workFilter, statusFilter, search, notify],
   );
 
   useEffect(() => {
@@ -216,12 +223,24 @@ export function WorkDiaryClient({
     void fetchDashboard({ silent: true });
   }
 
+  function handleWorksChanged(nextWorks: WorkDiaryWorkView[]) {
+    setData((prev) => ({
+      ...prev,
+      works: nextWorks,
+    }));
+    void fetchDashboard({ silent: true });
+  }
+
   const activeProfessionalsTotal = data.professionals.filter(
     (p) => p.isActive,
   ).length;
   const selectedProfessional =
     professionalFilter !== "all"
       ? data.professionals.find((p) => p.id === professionalFilter) ?? null
+      : null;
+  const selectedWork =
+    workFilter !== "all"
+      ? data.works.find((w) => w.id === workFilter) ?? null
       : null;
 
   return (
@@ -267,7 +286,15 @@ export function WorkDiaryClient({
 
           <button
             type="button"
-            className="btn"
+            className="btn btn--hl"
+            onClick={() => setWorksModalOpen(true)}
+          >
+            Obras ({data.works.length})
+          </button>
+
+          <button
+            type="button"
+            className="btn btn--white"
             onClick={() => setProfessionalsModalOpen(true)}
           >
             Profissionais ({data.professionals.length})
@@ -290,7 +317,7 @@ export function WorkDiaryClient({
       </header>
 
       <section
-        className="kpis"
+        className="kpis kpis--5"
         aria-label="Indicadores do Diário de Trabalho no período"
       >
         <article className="kpi">
@@ -300,15 +327,53 @@ export function WorkDiaryClient({
           </div>
           <div className="kpi__foot">
             <small>
-              {data.summary.completedCount}{" "}
-              {data.summary.completedCount === 1
-                ? "trabalho concluído"
-                : "trabalhos concluídos"}
+              {data.summary.totalOvertimeMinutes > 0 ||
+              data.summary.totalHolidayOvertimeMinutes > 0 ? (
+                <>
+                  {data.summary.totalOvertimeMinutes > 0
+                    ? `${formatMinutesToHoursLabel(data.summary.totalOvertimeMinutes)} extra`
+                    : ""}
+                  {data.summary.totalOvertimeMinutes > 0 &&
+                  data.summary.totalHolidayOvertimeMinutes > 0
+                    ? " · "
+                    : ""}
+                  {data.summary.totalHolidayOvertimeMinutes > 0
+                    ? `${formatMinutesToHoursLabel(data.summary.totalHolidayOvertimeMinutes)} dom./fer.`
+                    : ""}
+                </>
+              ) : (
+                <>
+                  {data.summary.completedCount}{" "}
+                  {data.summary.completedCount === 1
+                    ? "trabalho concluído"
+                    : "trabalhos concluídos"}
+                </>
+              )}
             </small>
           </div>
         </article>
 
         <article className="kpi kpi--2">
+          <div className="kpi__label">Valor no período</div>
+          <div className="kpi__value num">
+            {data.summary.valuedEntriesCount > 0
+              ? formatCurrencyBrl(data.summary.totalValue)
+              : "—"}
+          </div>
+          <div className="kpi__foot">
+            <small>
+              {data.summary.valuedEntriesCount > 0
+                ? `${data.summary.valuedEntriesCount} de ${data.summary.completedCount} ${
+                    data.summary.completedCount === 1
+                      ? "registro valorado"
+                      : "registros valorados"
+                  }`
+                : "Cadastre o valor/hora nos profissionais"}
+            </small>
+          </div>
+        </article>
+
+        <article className="kpi kpi--3">
           <div className="kpi__label">Registros no período</div>
           <div className="kpi__value num">{data.summary.totalEntries}</div>
           <div className="kpi__foot">
@@ -319,7 +384,7 @@ export function WorkDiaryClient({
           </div>
         </article>
 
-        <article className="kpi kpi--3">
+        <article className="kpi kpi--4">
           <div className="kpi__label">Em andamento</div>
           <div
             className="kpi__value num"
@@ -339,7 +404,7 @@ export function WorkDiaryClient({
           </div>
         </article>
 
-        <article className="kpi kpi--4">
+        <article className="kpi kpi--5">
           <div className="kpi__label">Profissionais no período</div>
           <div className="kpi__value num">
             {data.summary.activeProfessionalsInPeriod}
@@ -413,7 +478,7 @@ export function WorkDiaryClient({
                 className="input"
                 value={search}
                 onChange={(e) => handleSearchChange(e.target.value)}
-                placeholder="Buscar no descritivo (local, serviço) ou profissional..."
+                placeholder="Buscar no descritivo, obra ou profissional..."
                 aria-label="Buscar registros do diário"
               />
             </div>
@@ -434,6 +499,26 @@ export function WorkDiaryClient({
                 <option key={prof.id} value={prof.id}>
                   {prof.name}
                   {!prof.isActive ? " (inativo)" : ""}
+                </option>
+              ))}
+            </select>
+
+            <select
+              className="select select--sm"
+              style={{ width: "auto", minWidth: 190 }}
+              value={workFilter}
+              onChange={(e) => {
+                const next = e.target.value;
+                setWorkFilter(next);
+                void fetchDashboard({ workId: next });
+              }}
+              aria-label="Filtrar por obra"
+            >
+              <option value="all">Todas as obras</option>
+              {data.works.map((work) => (
+                <option key={work.id} value={work.id}>
+                  {work.name}
+                  {!work.isActive ? " (inativa)" : ""}
                 </option>
               ))}
             </select>
@@ -516,8 +601,10 @@ export function WorkDiaryClient({
                 <tr>
                   <th>Dia</th>
                   <th>Profissional</th>
+                  <th>Obra</th>
                   <th>Horário</th>
                   <th>Duração</th>
+                  <th style={{ textAlign: "right" }}>Valor</th>
                   <th>Descritivo do trabalho</th>
                   <th>Origem</th>
                   {canEdit || canDelete ? (
@@ -549,6 +636,23 @@ export function WorkDiaryClient({
                         </small>
                       ) : null}
                     </td>
+                    <td>
+                      {entry.workName ? (
+                        <div style={{ fontWeight: 600 }}>
+                          {entry.workName}
+                          {entry.workIsActive === false ? (
+                            <span
+                              className="muted"
+                              style={{ fontWeight: 500, marginLeft: 6 }}
+                            >
+                              (inativa)
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
+                    </td>
                     <td className="num" style={{ whiteSpace: "nowrap" }}>
                       {entry.endTime ? (
                         <span>
@@ -574,17 +678,69 @@ export function WorkDiaryClient({
                           {entry.breakMinutesApplied > 0 ? (
                             <div>
                               <small className="muted">
-                                Dia todo (−{entry.breakMinutesApplied} min)
+                                −{entry.breakMinutesApplied} min intervalo
+                              </small>
+                            </div>
+                          ) : null}
+                          {entry.holidayOvertimeMinutes > 0 ? (
+                            <div>
+                              <small
+                                style={{
+                                  color: "var(--hl)",
+                                  fontWeight: 600,
+                                }}
+                              >
+                                Dom./Fer.{" "}
+                                {formatMinutesToHoursLabel(
+                                  entry.holidayOvertimeMinutes,
+                                )}
+                              </small>
+                            </div>
+                          ) : entry.overtimeMinutes > 0 ? (
+                            <div>
+                              <small
+                                style={{
+                                  color: "var(--warn)",
+                                  fontWeight: 600,
+                                }}
+                              >
+                                +{formatMinutesToHoursLabel(entry.overtimeMinutes)}{" "}
+                                extra
                               </small>
                             </div>
                           ) : null}
                         </div>
                       )}
                     </td>
+                    <td
+                      className="num"
+                      style={{ whiteSpace: "nowrap", textAlign: "right" }}
+                    >
+                      {entry.status === "in_progress" ? (
+                        <span className="muted">—</span>
+                      ) : entry.totalValue !== null ? (
+                        <strong
+                          title={
+                            entry.overtimeMinutes > 0 ||
+                            entry.holidayOvertimeMinutes > 0
+                              ? `Normal: ${formatCurrencyBrl(entry.regularValue ?? 0)} · Extra: ${formatCurrencyBrl((entry.overtimeValue ?? 0) + (entry.holidayOvertimeValue ?? 0))}`
+                              : `Taxa: ${formatCurrencyBrl(entry.hourlyRateSnapshot ?? 0)}/h`
+                          }
+                        >
+                          {formatCurrencyBrl(entry.totalValue)}
+                        </strong>
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
+                    </td>
                     <td className="work-diary-desc-cell">
-                      <div className="work-diary-desc-text">
-                        {entry.description}
-                      </div>
+                      {entry.description.trim() ? (
+                        <div className="work-diary-desc-text">
+                          {entry.description}
+                        </div>
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
                     </td>
                     <td>
                       <StatusPill
@@ -649,8 +805,10 @@ export function WorkDiaryClient({
         mode={entryModalMode}
         entry={activeEntry}
         professionals={data.professionals}
+        works={data.works}
         onClose={() => setEntryModalOpen(false)}
         onOpenProfessionals={() => setProfessionalsModalOpen(true)}
+        onOpenWorks={() => setWorksModalOpen(true)}
         onSaved={async (_savedEntry, savedMode) => {
           setEntryModalOpen(false);
           await fetchDashboard();
@@ -662,6 +820,18 @@ export function WorkDiaryClient({
                 : "Registro incluído no Diário de Trabalho.",
           );
         }}
+      />
+
+      <WorkDiaryWorksModal
+        key={worksModalOpen ? "works-open" : "works-closed"}
+        open={worksModalOpen}
+        works={data.works}
+        canCreate={canCreate}
+        canEdit={canEdit}
+        canDelete={canDelete}
+        onClose={() => setWorksModalOpen(false)}
+        onWorksChanged={handleWorksChanged}
+        onNotify={notify}
       />
 
       <WorkDiaryProfessionalsModal
@@ -679,7 +849,7 @@ export function WorkDiaryClient({
       <WorkDiaryReportModal
         key={
           reportModalOpen
-            ? `report-open:${data.fromDate}:${data.toDate}:${professionalFilter}:${statusFilter}:${search}:${data.summary.totalEntries}:${data.summary.totalNetMinutes}`
+            ? `report-open:${data.fromDate}:${data.toDate}:${professionalFilter}:${workFilter}:${statusFilter}:${search}:${data.summary.totalEntries}:${data.summary.totalNetMinutes}`
             : "report-closed"
         }
         open={reportModalOpen}
@@ -689,6 +859,8 @@ export function WorkDiaryClient({
           professionalId:
             professionalFilter !== "all" ? professionalFilter : undefined,
           professionalName: selectedProfessional?.name ?? null,
+          workId: workFilter !== "all" ? workFilter : undefined,
+          workName: selectedWork?.name ?? null,
           status: statusFilter,
           search: search.trim() || undefined,
         }}

@@ -6,6 +6,7 @@ import type {
   WorkDiaryEntryView,
   WorkDiaryProfessionalView,
   WorkDiaryStatusFilter,
+  WorkDiaryWorkView,
 } from "@/lib/diario-trabalho/types";
 import {
   computeEntryDuration,
@@ -13,12 +14,19 @@ import {
   normalizeTimeHHMM,
   type ValidatedProfessionalPayload,
   type ValidatedWorkDiaryEntryPayload,
+  type ValidatedWorkPayload,
   WorkDiaryValidationError,
 } from "@/lib/diario-trabalho/validators";
+import {
+  applyDailyOvertimeAndPricing,
+  parseNullableNumeric,
+  roundMoneyBrl,
+} from "@/lib/diario-trabalho/pricing";
 
 type DbClient = SupabaseClient<Database>;
 type ProfessionalRow =
   Database["public"]["Tables"]["work_diary_professionals"]["Row"];
+type WorkRow = Database["public"]["Tables"]["work_diary_works"]["Row"];
 type EntryRow = Database["public"]["Tables"]["work_diary_entries"]["Row"];
 
 function mapProfessionalRow(
@@ -37,6 +45,25 @@ function mapProfessionalRow(
     workdayEndTime: end,
     workdayBreakMinutes: breakMin,
     workdayNetMinutes: computeWorkdayNetMinutes(start, end, breakMin),
+    hourlyRate: parseNullableNumeric(row.hourly_rate),
+    overtimePercent: parseNullableNumeric(row.overtime_percent),
+    holidayOvertimePercent: parseNullableNumeric(row.holiday_overtime_percent),
+    isActive: row.is_active,
+    entriesCount,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapWorkRow(row: WorkRow, entriesCount = 0): WorkDiaryWorkView {
+  return {
+    id: row.id,
+    name: row.name,
+    startDate: row.start_date,
+    address: row.address,
+    latitude: row.latitude,
+    longitude: row.longitude,
+    googlePlaceId: row.google_place_id,
     isActive: row.is_active,
     entriesCount,
     createdAt: row.created_at,
@@ -47,8 +74,10 @@ function mapProfessionalRow(
 function mapEntryRow(
   row: EntryRow,
   profMap: Map<string, WorkDiaryProfessionalView>,
+  workMap: Map<string, WorkDiaryWorkView>,
 ): WorkDiaryEntryView {
   const prof = profMap.get(row.professional_id);
+  const work = row.work_id ? workMap.get(row.work_id) ?? null : null;
   const startTime = normalizeTimeHHMM(row.start_time) ?? row.start_time.slice(0, 5);
   const endTime = normalizeTimeHHMM(row.end_time);
   const duration = computeEntryDuration(
@@ -66,14 +95,33 @@ function mapEntryRow(
     professionalName: prof?.name ?? "Profissional",
     professionalWhatsappE164: prof?.whatsappE164 ?? "",
     professionalIsActive: prof?.isActive ?? true,
+    workId: row.work_id,
+    workName: work?.name ?? null,
+    workIsActive: work ? work.isActive : null,
     workDate: row.work_date,
     startTime,
     endTime,
     status: endTime ? "completed" : "in_progress",
+    overtimeMode:
+      row.overtime_mode === "overtime" || row.overtime_mode === "holiday"
+        ? row.overtime_mode
+        : "auto",
     grossMinutes: duration.grossMinutes,
     breakMinutesApplied: duration.breakMinutesApplied,
     netMinutes: duration.netMinutes,
     isFullWorkdayMatch: duration.isFullWorkdayMatch,
+    regularMinutes: 0,
+    overtimeMinutes: 0,
+    holidayOvertimeMinutes: 0,
+    hourlyRateSnapshot: parseNullableNumeric(row.hourly_rate_snapshot),
+    overtimePercentSnapshot: parseNullableNumeric(row.overtime_percent_snapshot),
+    holidayOvertimePercentSnapshot: parseNullableNumeric(
+      row.holiday_overtime_percent_snapshot,
+    ),
+    regularValue: null,
+    overtimeValue: null,
+    holidayOvertimeValue: null,
+    totalValue: null,
     description: row.description,
     source: row.source,
     createdAt: row.created_at,
@@ -105,10 +153,22 @@ function mapPgError(error: { code?: string; message?: string; details?: string }
         { cpf: "Este CPF já está cadastrado para outro profissional." },
       );
     }
+    if (msg.includes("work_diary_works") || msg.includes("org_name_lower")) {
+      throw new WorkDiaryValidationError(
+        "Já existe uma obra cadastrada com este nome.",
+        { name: "Já existe uma obra cadastrada com este nome." },
+      );
+    }
     throw new AppError("CONFLICT", "Registro duplicado no Diário de Trabalho.");
   }
 
   if (error.code === "23503") {
+    if (msg.includes("work_org_fkey") || msg.includes("work_id")) {
+      throw new AppError(
+        "CONFLICT",
+        "Esta obra possui registros no Diário de Trabalho e não pode ser excluída. Você pode inativá-la para preservar o histórico.",
+      );
+    }
     throw new AppError(
       "CONFLICT",
       "Este profissional possui registros no Diário de Trabalho e não pode ser excluído. Você pode inativá-lo para preservar o histórico.",
@@ -117,7 +177,7 @@ function mapPgError(error: { code?: string; message?: string; details?: string }
 
   if (error.code === "23514") {
     throw new WorkDiaryValidationError(
-      "Os dados informados violam as regras de horário ou jornada.",
+      "Os dados informados violam as regras de validação do Diário de Trabalho.",
     );
   }
 
@@ -164,6 +224,140 @@ export async function listWorkDiaryProfessionals(
   );
 }
 
+export async function listWorkDiaryWorks(
+  supabase: DbClient,
+  organizationId: string,
+): Promise<WorkDiaryWorkView[]> {
+  const [worksRes, countsRes] = await Promise.all([
+    supabase
+      .from("work_diary_works")
+      .select("*")
+      .eq("organization_id", organizationId)
+      .order("is_active", { ascending: false })
+      .order("name", { ascending: true }),
+    supabase
+      .from("work_diary_entries")
+      .select("work_id")
+      .eq("organization_id", organizationId)
+      .not("work_id", "is", null),
+  ]);
+
+  if (worksRes.error) {
+    throw new AppError(
+      "INTERNAL_ERROR",
+      "Não foi possível carregar as obras cadastradas.",
+    );
+  }
+
+  const countMap = new Map<string, number>();
+  for (const row of countsRes.data ?? []) {
+    if (row.work_id) {
+      countMap.set(row.work_id, (countMap.get(row.work_id) ?? 0) + 1);
+    }
+  }
+
+  return (worksRes.data ?? []).map((row) =>
+    mapWorkRow(row, countMap.get(row.id) ?? 0),
+  );
+}
+
+export async function createWorkDiaryWork(
+  supabase: DbClient,
+  organizationId: string,
+  actorUserId: string,
+  input: ValidatedWorkPayload,
+): Promise<WorkDiaryWorkView> {
+  const { data, error } = await supabase
+    .from("work_diary_works")
+    .insert({
+      organization_id: organizationId,
+      name: input.name,
+      start_date: input.startDate,
+      address: input.address,
+      latitude: input.latitude,
+      longitude: input.longitude,
+      google_place_id: input.googlePlaceId,
+      is_active: input.isActive,
+      created_by: actorUserId,
+      updated_by: actorUserId,
+    })
+    .select("*")
+    .single();
+
+  if (error || !data) {
+    mapPgError(error ?? {});
+  }
+
+  return mapWorkRow(data, 0);
+}
+
+export async function updateWorkDiaryWork(
+  supabase: DbClient,
+  organizationId: string,
+  workId: string,
+  actorUserId: string,
+  input: ValidatedWorkPayload,
+): Promise<WorkDiaryWorkView> {
+  const { data, error } = await supabase
+    .from("work_diary_works")
+    .update({
+      name: input.name,
+      start_date: input.startDate,
+      address: input.address,
+      latitude: input.latitude,
+      longitude: input.longitude,
+      google_place_id: input.googlePlaceId,
+      is_active: input.isActive,
+      updated_by: actorUserId,
+    })
+    .eq("id", workId)
+    .eq("organization_id", organizationId)
+    .select("*")
+    .maybeSingle();
+
+  if (error) {
+    mapPgError(error);
+  }
+  if (!data) {
+    throw new AppError("NOT_FOUND", "Obra não encontrada.");
+  }
+
+  const { count } = await supabase
+    .from("work_diary_entries")
+    .select("id", { count: "exact", head: true })
+    .eq("organization_id", organizationId)
+    .eq("work_id", workId);
+
+  return mapWorkRow(data, count ?? 0);
+}
+
+export async function deleteWorkDiaryWork(
+  supabase: DbClient,
+  organizationId: string,
+  workId: string,
+): Promise<void> {
+  const { data: existing } = await supabase
+    .from("work_diary_works")
+    .select("id")
+    .eq("id", workId)
+    .eq("organization_id", organizationId)
+    .maybeSingle();
+
+  if (!existing) {
+    throw new AppError("NOT_FOUND", "Obra não encontrada.");
+  }
+
+  const { error } = await supabase
+    .from("work_diary_works")
+    .delete()
+    .eq("id", workId)
+    .eq("organization_id", organizationId);
+
+  if (error) {
+    mapPgError(error);
+  }
+}
+
 export async function getWorkDiaryDashboardData(
   supabase: DbClient,
   organizationId: string,
@@ -171,10 +365,14 @@ export async function getWorkDiaryDashboardData(
     fromDate: string;
     toDate: string;
     professionalId?: string;
+    workId?: string;
     status?: WorkDiaryStatusFilter;
     search?: string;
   },
 ): Promise<WorkDiaryDashboardData> {
+  // Buscamos todos os apontamentos do período (e do profissional, se filtrado)
+  // para apurar o excedente diário de horas extras com exatidão mesmo quando
+  // a listagem estiver filtrada por obra, status ou busca textual.
   let entriesQuery = supabase
     .from("work_diary_entries")
     .select("*")
@@ -184,20 +382,15 @@ export async function getWorkDiaryDashboardData(
     .order("work_date", { ascending: false })
     .order("start_time", { ascending: false })
     .order("created_at", { ascending: false })
-    .limit(500);
+    .limit(1000);
 
   if (filters.professionalId) {
     entriesQuery = entriesQuery.eq("professional_id", filters.professionalId);
   }
 
-  if (filters.status === "in_progress") {
-    entriesQuery = entriesQuery.is("end_time", null);
-  } else if (filters.status === "completed") {
-    entriesQuery = entriesQuery.not("end_time", "is", null);
-  }
-
-  const [professionals, entriesRes] = await Promise.all([
+  const [professionals, works, entriesRes] = await Promise.all([
     listWorkDiaryProfessionals(supabase, organizationId),
+    listWorkDiaryWorks(supabase, organizationId),
     entriesQuery,
   ]);
 
@@ -209,19 +402,47 @@ export async function getWorkDiaryDashboardData(
   }
 
   const profMap = new Map(professionals.map((p) => [p.id, p]));
-  let entries = (entriesRes.data ?? []).map((row) => mapEntryRow(row, profMap));
+  const workMap = new Map(works.map((w) => [w.id, w]));
+  const allPeriodEntries = (entriesRes.data ?? []).map((row) =>
+    mapEntryRow(row, profMap, workMap),
+  );
+
+  let entries = applyDailyOvertimeAndPricing(
+    allPeriodEntries,
+    allPeriodEntries,
+    profMap,
+  );
+
+  if (filters.workId) {
+    entries = entries.filter((entry) => entry.workId === filters.workId);
+  }
+
+  if (filters.status === "in_progress") {
+    entries = entries.filter((entry) => entry.status === "in_progress");
+  } else if (filters.status === "completed") {
+    entries = entries.filter((entry) => entry.status === "completed");
+  }
 
   if (filters.search) {
     const q = normalizeSearch(filters.search);
     entries = entries.filter((entry) => {
       const hay = normalizeSearch(
-        `${entry.description} ${entry.professionalName}`,
+        `${entry.description} ${entry.professionalName} ${entry.workName ?? ""}`,
       );
       return hay.includes(q);
     });
   }
 
+  if (entries.length > 500) {
+    entries = entries.slice(0, 500);
+  }
+
   let totalNetMinutes = 0;
+  let totalRegularMinutes = 0;
+  let totalOvertimeMinutes = 0;
+  let totalHolidayOvertimeMinutes = 0;
+  let totalValueAcc = 0;
+  let valuedEntriesCount = 0;
   let inProgressCount = 0;
   let completedCount = 0;
   const activeProfSet = new Set<string>();
@@ -233,6 +454,13 @@ export async function getWorkDiaryDashboardData(
     } else {
       completedCount += 1;
       totalNetMinutes += entry.netMinutes ?? 0;
+      totalRegularMinutes += entry.regularMinutes;
+      totalOvertimeMinutes += entry.overtimeMinutes;
+      totalHolidayOvertimeMinutes += entry.holidayOvertimeMinutes;
+      if (entry.totalValue !== null) {
+        totalValueAcc += entry.totalValue;
+        valuedEntriesCount += 1;
+      }
     }
   }
 
@@ -241,8 +469,14 @@ export async function getWorkDiaryDashboardData(
     toDate: filters.toDate,
     entries,
     professionals,
+    works,
     summary: {
       totalNetMinutes,
+      totalRegularMinutes,
+      totalOvertimeMinutes,
+      totalHolidayOvertimeMinutes,
+      totalValue: roundMoneyBrl(totalValueAcc),
+      valuedEntriesCount,
       totalEntries: entries.length,
       inProgressCount,
       completedCount,
@@ -267,6 +501,9 @@ export async function createWorkDiaryProfessional(
       workday_start_time: input.workdayStartTime,
       workday_end_time: input.workdayEndTime,
       workday_break_minutes: input.workdayBreakMinutes,
+      hourly_rate: input.hourlyRate,
+      overtime_percent: input.overtimePercent,
+      holiday_overtime_percent: input.holidayOvertimePercent,
       is_active: input.isActive,
       created_by: actorUserId,
       updated_by: actorUserId,
@@ -297,6 +534,9 @@ export async function updateWorkDiaryProfessional(
       workday_start_time: input.workdayStartTime,
       workday_end_time: input.workdayEndTime,
       workday_break_minutes: input.workdayBreakMinutes,
+      hourly_rate: input.hourlyRate,
+      overtime_percent: input.overtimePercent,
+      holiday_overtime_percent: input.holidayOvertimePercent,
       is_active: input.isActive,
       updated_by: actorUserId,
     })
@@ -368,14 +608,37 @@ export async function createWorkDiaryEntry(
     );
   }
 
+  let work: WorkRow | null = null;
+  if (input.workId) {
+    const { data: foundWork } = await supabase
+      .from("work_diary_works")
+      .select("*")
+      .eq("id", input.workId)
+      .eq("organization_id", organizationId)
+      .maybeSingle();
+
+    if (!foundWork) {
+      throw new WorkDiaryValidationError(
+        "Obra selecionada não encontrada na organização.",
+        { workId: "Selecione uma obra válida." },
+      );
+    }
+    work = foundWork;
+  }
+
   const { data, error } = await supabase
     .from("work_diary_entries")
     .insert({
       organization_id: organizationId,
       professional_id: input.professionalId,
+      work_id: input.workId,
       work_date: input.workDate,
       start_time: input.startTime,
       end_time: input.endTime,
+      overtime_mode: input.overtimeMode,
+      hourly_rate_snapshot: prof.hourly_rate,
+      overtime_percent_snapshot: prof.overtime_percent,
+      holiday_overtime_percent_snapshot: prof.holiday_overtime_percent,
       description: input.description,
       source: "manual",
       external_event_id: null,
@@ -390,7 +653,9 @@ export async function createWorkDiaryEntry(
   }
 
   const profMap = new Map([[prof.id, mapProfessionalRow(prof)]]);
-  return mapEntryRow(data, profMap);
+  const workMap = work ? new Map([[work.id, mapWorkRow(work)]]) : new Map<string, WorkDiaryWorkView>();
+  const mapped = mapEntryRow(data, profMap, workMap);
+  return applyDailyOvertimeAndPricing([mapped], [mapped], profMap)[0];
 }
 
 export async function updateWorkDiaryEntry(
@@ -400,6 +665,20 @@ export async function updateWorkDiaryEntry(
   actorUserId: string,
   input: ValidatedWorkDiaryEntryPayload,
 ): Promise<WorkDiaryEntryView> {
+  const { data: existingEntry } = await supabase
+    .from("work_diary_entries")
+    .select("id, professional_id")
+    .eq("id", entryId)
+    .eq("organization_id", organizationId)
+    .maybeSingle();
+
+  if (!existingEntry) {
+    throw new AppError(
+      "NOT_FOUND",
+      "Registro do Diário de Trabalho não encontrado.",
+    );
+  }
+
   const { data: prof } = await supabase
     .from("work_diary_professionals")
     .select("*")
@@ -414,13 +693,44 @@ export async function updateWorkDiaryEntry(
     );
   }
 
+  let work: WorkRow | null = null;
+  if (input.workId) {
+    const { data: foundWork } = await supabase
+      .from("work_diary_works")
+      .select("*")
+      .eq("id", input.workId)
+      .eq("organization_id", organizationId)
+      .maybeSingle();
+
+    if (!foundWork) {
+      throw new WorkDiaryValidationError(
+        "Obra selecionada não encontrada na organização.",
+        { workId: "Selecione uma obra válida." },
+      );
+    }
+    work = foundWork;
+  }
+
+  // Preserva o snapshot original de valores caso o profissional não tenha sido alterado.
+  const professionalChanged =
+    existingEntry.professional_id !== input.professionalId;
+
   const { data, error } = await supabase
     .from("work_diary_entries")
     .update({
       professional_id: input.professionalId,
+      work_id: input.workId,
       work_date: input.workDate,
       start_time: input.startTime,
       end_time: input.endTime,
+      overtime_mode: input.overtimeMode,
+      ...(professionalChanged
+        ? {
+            hourly_rate_snapshot: prof.hourly_rate,
+            overtime_percent_snapshot: prof.overtime_percent,
+            holiday_overtime_percent_snapshot: prof.holiday_overtime_percent,
+          }
+        : {}),
       description: input.description,
       updated_by: actorUserId,
     })
@@ -440,7 +750,9 @@ export async function updateWorkDiaryEntry(
   }
 
   const profMap = new Map([[prof.id, mapProfessionalRow(prof)]]);
-  return mapEntryRow(data, profMap);
+  const workMap = work ? new Map([[work.id, mapWorkRow(work)]]) : new Map<string, WorkDiaryWorkView>();
+  const mapped = mapEntryRow(data, profMap, workMap);
+  return applyDailyOvertimeAndPricing([mapped], [mapped], profMap)[0];
 }
 
 export async function deleteWorkDiaryEntry(

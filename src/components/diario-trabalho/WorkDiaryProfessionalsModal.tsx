@@ -1,13 +1,23 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { formatCpf, formatPhoneBr } from "@/lib/format/br";
+import {
+  formatCpf,
+  formatCurrencyBrl,
+  formatPhoneBr,
+  parseDecimalBrl,
+} from "@/lib/format/br";
 import type { WorkDiaryProfessionalView } from "@/lib/diario-trabalho/types";
 import {
   computeWorkdayNetMinutes,
   formatMinutesToHoursLabel,
   timeToMinutes,
 } from "@/lib/diario-trabalho/validators";
+import {
+  computeEffectiveHourlyRate,
+  formatDecimalInputPtBr,
+  formatPercentBr,
+} from "@/lib/diario-trabalho/pricing";
 import { StatusPill } from "@/components/ds/StatusStates";
 
 interface WorkDiaryProfessionalsModalProps {
@@ -44,6 +54,9 @@ export function WorkDiaryProfessionalsModal({
   const [workdayStartTime, setWorkdayStartTime] = useState("");
   const [workdayEndTime, setWorkdayEndTime] = useState("");
   const [workdayBreakMinutes, setWorkdayBreakMinutes] = useState("");
+  const [hourlyRate, setHourlyRate] = useState("");
+  const [overtimePercent, setOvertimePercent] = useState("");
+  const [holidayOvertimePercent, setHolidayOvertimePercent] = useState("");
   const [isActive, setIsActive] = useState(true);
 
   const [submitting, setSubmitting] = useState(false);
@@ -85,6 +98,24 @@ export function WorkDiaryProfessionalsModal({
     return { gross, brk, net };
   }, [workdayStartTime, workdayEndTime, workdayBreakMinutes]);
 
+  const ratePreview = useMemo(() => {
+    const parsedRate = parseDecimalBrl(hourlyRate);
+    if (!parsedRate) return null;
+    const base = Number(parsedRate);
+    if (!Number.isFinite(base) || base < 0) return null;
+    const parsedOt = parseDecimalBrl(overtimePercent.replace(/%/g, ""));
+    const parsedHol = parseDecimalBrl(holidayOvertimePercent.replace(/%/g, ""));
+    const otPct = parsedOt ? Number(parsedOt) : null;
+    const holPct = parsedHol ? Number(parsedHol) : null;
+    return {
+      base,
+      otPct,
+      holPct,
+      otRate: otPct !== null ? computeEffectiveHourlyRate(base, otPct) : null,
+      holRate: holPct !== null ? computeEffectiveHourlyRate(base, holPct) : null,
+    };
+  }, [hourlyRate, overtimePercent, holidayOvertimePercent]);
+
   if (!open) return null;
 
   const canShowForm = editingId ? canEdit : canCreate;
@@ -97,6 +128,9 @@ export function WorkDiaryProfessionalsModal({
     setWorkdayStartTime("");
     setWorkdayEndTime("");
     setWorkdayBreakMinutes("");
+    setHourlyRate("");
+    setOvertimePercent("");
+    setHolidayOvertimePercent("");
     setIsActive(true);
     setFormError(null);
     setFieldErrors({});
@@ -111,6 +145,15 @@ export function WorkDiaryProfessionalsModal({
     setWorkdayEndTime(prof.workdayEndTime ?? "");
     setWorkdayBreakMinutes(
       prof.workdayBreakMinutes !== null ? String(prof.workdayBreakMinutes) : "",
+    );
+    setHourlyRate(formatDecimalInputPtBr(prof.hourlyRate));
+    setOvertimePercent(
+      prof.overtimePercent !== null ? formatDecimalInputPtBr(prof.overtimePercent) : "",
+    );
+    setHolidayOvertimePercent(
+      prof.holidayOvertimePercent !== null
+        ? formatDecimalInputPtBr(prof.holidayOvertimePercent)
+        : "",
     );
     setIsActive(prof.isActive);
     setFormError(null);
@@ -156,6 +199,9 @@ export function WorkDiaryProfessionalsModal({
         workdayBreakMinutes: workdayBreakMinutes.trim()
           ? Number(workdayBreakMinutes.trim())
           : null,
+        hourlyRate: hourlyRate.trim() || null,
+        overtimePercent: overtimePercent.trim() || null,
+        holidayOvertimePercent: holidayOvertimePercent.trim() || null,
         isActive,
       };
 
@@ -219,6 +265,9 @@ export function WorkDiaryProfessionalsModal({
             workdayStartTime: prof.workdayStartTime,
             workdayEndTime: prof.workdayEndTime,
             workdayBreakMinutes: prof.workdayBreakMinutes,
+            hourlyRate: prof.hourlyRate,
+            overtimePercent: prof.overtimePercent,
+            holidayOvertimePercent: prof.holidayOvertimePercent,
             isActive: nextActive,
           }),
         },
@@ -496,6 +545,90 @@ export function WorkDiaryProfessionalsModal({
                   </div>
                 </div>
 
+                <div className="work-diary-prof-workday">
+                  <div className="work-diary-prof-workday__title">
+                    <span>Remuneração e horas extras (opcional)</span>
+                    {ratePreview ? (
+                      <StatusPill tone="info" plain>
+                        {formatCurrencyBrl(ratePreview.base)}/h
+                        {ratePreview.otRate !== null
+                          ? ` · Extra: ${formatCurrencyBrl(ratePreview.otRate)}/h`
+                          : ""}
+                        {ratePreview.holRate !== null
+                          ? ` · Dom./Fer.: ${formatCurrencyBrl(ratePreview.holRate)}/h`
+                          : ""}
+                      </StatusPill>
+                    ) : (
+                      <small className="muted">
+                        Usada no cálculo automático dos novos registros do diário
+                      </small>
+                    )}
+                  </div>
+
+                  <div className="work-diary-prof-grid">
+                    <label className="field">
+                      <span>Valor da hora (R$)</span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        className={`input ${fieldErrors.hourlyRate ? "is-bad" : ""}`}
+                        value={hourlyRate}
+                        onChange={(e) => {
+                          setHourlyRate(e.target.value);
+                          clearFieldError("hourlyRate");
+                        }}
+                        placeholder="Ex.: 35,00"
+                        disabled={submitting}
+                      />
+                      {fieldErrors.hourlyRate ? (
+                        <small className="bad">{fieldErrors.hourlyRate}</small>
+                      ) : null}
+                    </label>
+
+                    <label className="field">
+                      <span>Hora extra normal (%)</span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        className={`input ${fieldErrors.overtimePercent ? "is-bad" : ""}`}
+                        value={overtimePercent}
+                        onChange={(e) => {
+                          setOvertimePercent(e.target.value);
+                          clearFieldError("overtimePercent");
+                        }}
+                        placeholder="Ex.: 50"
+                        disabled={submitting}
+                      />
+                      {fieldErrors.overtimePercent ? (
+                        <small className="bad">
+                          {fieldErrors.overtimePercent}
+                        </small>
+                      ) : null}
+                    </label>
+
+                    <label className="field">
+                      <span>Hora extra dom./feriado (%)</span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        className={`input ${fieldErrors.holidayOvertimePercent ? "is-bad" : ""}`}
+                        value={holidayOvertimePercent}
+                        onChange={(e) => {
+                          setHolidayOvertimePercent(e.target.value);
+                          clearFieldError("holidayOvertimePercent");
+                        }}
+                        placeholder="Ex.: 100"
+                        disabled={submitting}
+                      />
+                      {fieldErrors.holidayOvertimePercent ? (
+                        <small className="bad">
+                          {fieldErrors.holidayOvertimePercent}
+                        </small>
+                      ) : null}
+                    </label>
+                  </div>
+                </div>
+
                 <div className="work-diary-prof-form__foot">
                   <button
                     type="submit"
@@ -566,6 +699,7 @@ export function WorkDiaryProfessionalsModal({
                       <th>WhatsApp</th>
                       <th>CPF</th>
                       <th>Jornada padrão</th>
+                      <th>Valor / Extras</th>
                       <th>Status</th>
                       <th style={{ textAlign: "right" }}>Ações</th>
                     </tr>
@@ -608,6 +742,32 @@ export function WorkDiaryProfessionalsModal({
                               </div>
                             ) : (
                               <span className="muted">Não definida</span>
+                            )}
+                          </td>
+                          <td>
+                            {prof.hourlyRate !== null ? (
+                              <div>
+                                <div className="num" style={{ fontWeight: 600 }}>
+                                  {formatCurrencyBrl(prof.hourlyRate)}/h
+                                </div>
+                                {prof.overtimePercent !== null ||
+                                prof.holidayOvertimePercent !== null ? (
+                                  <small className="muted">
+                                    {prof.overtimePercent !== null
+                                      ? `Extra ${formatPercentBr(prof.overtimePercent)}`
+                                      : ""}
+                                    {prof.overtimePercent !== null &&
+                                    prof.holidayOvertimePercent !== null
+                                      ? " · "
+                                      : ""}
+                                    {prof.holidayOvertimePercent !== null
+                                      ? `Dom./Fer. ${formatPercentBr(prof.holidayOvertimePercent)}`
+                                      : ""}
+                                  </small>
+                                ) : null}
+                              </div>
+                            ) : (
+                              <span className="muted">Não definido</span>
                             )}
                           </td>
                           <td>

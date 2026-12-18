@@ -14,11 +14,13 @@ export async function GET(request: NextRequest) {
     const ctx = await requireWorkDiarySession("view");
     const sp = new URL(request.url).searchParams;
     const download = sp.get("download") === "1";
+    const includeValues = sp.get("includeValues") === "1";
 
     const filters = normalizeWorkDiaryFilterParams({
       fromDate: sp.get("fromDate"),
       toDate: sp.get("toDate"),
       professionalId: sp.get("professionalId"),
+      workId: sp.get("workId"),
       status: sp.get("status"),
       search: sp.get("search"),
     });
@@ -33,6 +35,9 @@ export async function GET(request: NextRequest) {
     const selectedProf = filters.professionalId
       ? data.professionals.find((p) => p.id === filters.professionalId) ?? null
       : null;
+    const selectedWork = filters.workId
+      ? data.works.find((w) => w.id === filters.workId) ?? null
+      : null;
 
     const pdfBuffer = generateWorkDiaryReportPdfBuffer({
       data,
@@ -41,8 +46,11 @@ export async function GET(request: NextRequest) {
         toDate: data.toDate,
         professionalId: filters.professionalId,
         professionalName: selectedProf?.name ?? null,
+        workId: filters.workId,
+        workName: selectedWork?.name ?? null,
         status: filters.status,
         search: filters.search,
+        includeValues,
       },
     });
 

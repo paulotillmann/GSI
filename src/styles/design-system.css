@@ -247,6 +247,23 @@ svg {
 .btn--primary:hover:not(:disabled) {
   background: var(--accent-hi);
 }
+.btn--hl {
+  background: var(--hl);
+  color: var(--hl-ink);
+  box-shadow: 0 8px 18px -10px var(--hl);
+}
+.btn--hl:hover:not(:disabled) {
+  background: var(--hl);
+  filter: brightness(0.93);
+}
+.btn--white {
+  background: #ffffff;
+  color: #111111;
+  box-shadow: 0 8px 18px -10px rgba(15, 23, 42, 0.28);
+}
+.btn--white:hover:not(:disabled) {
+  background: #f4f4f5;
+}
 .btn--dark {
   background: var(--ink);
   color: var(--bg);
@@ -5746,4 +5763,105 @@ html.is-rail .route-progress-overlay {
   font-size: var(--fs-xs);
   color: var(--ink-2);
   line-height: 1.45;
+}
+.work-diary-report-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+.work-diary-report-toggle input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--hl);
+  cursor: pointer;
+}
+
+/* Obras do Diário de Trabalho + Autocomplete Google Maps */
+.work-diary-work-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.work-diary-places {
+  position: relative;
+}
+.work-diary-places__input-wrap {
+  position: relative;
+}
+.work-diary-places__list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border-radius: var(--r-md);
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
+  max-height: 240px;
+  overflow-y: auto;
+}
+.work-diary-places__item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.work-diary-places__item:hover,
+.work-diary-places__item:focus-visible {
+  background: var(--card-2);
+  outline: none;
+}
+.work-diary-places__item strong {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+.work-diary-places__item small {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.work-diary-places__coords {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+.work-diary-places__link {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--hl);
+  text-decoration: none;
+}
+.work-diary-places__link:hover {
+  text-decoration: underline;
+}
+.work-diary-work-addr {
+  display: grid;
+  gap: 2px;
+  max-width: 340px;
+  line-height: 1.35;
+}
+@media (width <= 860px) {
+  .work-diary-work-grid {
+    grid-template-columns: 1fr;
+  }
 }

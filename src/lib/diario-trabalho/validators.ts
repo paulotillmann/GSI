@@ -3,11 +3,17 @@ import {
   isValidCpf,
   normalizePhoneBrE164,
   onlyDigits,
+  parseDecimalBrl,
 } from "@/lib/format/br";
 import { isValidUuid } from "@/lib/crm/types";
-import type { WorkDiaryStatusFilter } from "@/lib/diario-trabalho/types";
+import type {
+  WorkDiaryOvertimeMode,
+  WorkDiaryStatusFilter,
+} from "@/lib/diario-trabalho/types";
 
 export const WORK_DIARY_DESCRIPTION_MAX_LENGTH = 2000;
+export const WORK_DIARY_WORK_NAME_MAX_LENGTH = 150;
+export const WORK_DIARY_WORK_ADDRESS_MAX_LENGTH = 300;
 
 export class WorkDiaryValidationError extends Error {
   readonly code = "VALIDATION_ERROR";
@@ -27,14 +33,29 @@ export interface ValidatedProfessionalPayload {
   workdayStartTime: string | null;
   workdayEndTime: string | null;
   workdayBreakMinutes: number | null;
+  hourlyRate: string | null;
+  overtimePercent: string | null;
+  holidayOvertimePercent: string | null;
+  isActive: boolean;
+}
+
+export interface ValidatedWorkPayload {
+  name: string;
+  startDate: string | null;
+  address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  googlePlaceId: string | null;
   isActive: boolean;
 }
 
 export interface ValidatedWorkDiaryEntryPayload {
   professionalId: string;
+  workId: string | null;
   workDate: string;
   startTime: string;
   endTime: string | null;
+  overtimeMode: WorkDiaryOvertimeMode;
   description: string;
 }
 
@@ -196,8 +217,9 @@ export function computeWorkdayNetMinutes(
 
 /**
  * Calcula duração líquida do apontamento.
- * Desconta automaticamente o intervalo/almoço do profissional quando o horário
- * coincide com o início e fim da jornada padrão configurada no cadastro.
+ * Desconta automaticamente o intervalo/almoço do profissional quando o registro
+ * cobre integralmente a jornada padrão configurada no cadastro
+ * (início <= início padrão e fim >= fim padrão).
  */
 export function computeEntryDuration(
   entry: { startTime: string; endTime: string | null },
@@ -232,7 +254,10 @@ export function computeEntryDuration(
   const profStart = normalizeTimeHHMM(professional.workdayStartTime);
   const profEnd = normalizeTimeHHMM(professional.workdayEndTime);
   const isFullWorkdayMatch = Boolean(
-    profStart && profEnd && start === profStart && end === profEnd,
+    profStart &&
+      profEnd &&
+      timeToMinutes(start) <= timeToMinutes(profStart) &&
+      timeToMinutes(end) >= timeToMinutes(profEnd),
   );
 
   const rawBreak =
@@ -363,6 +388,56 @@ export function validateProfessionalPayload(
     }
   }
 
+  let hourlyRate: string | null = null;
+  const rawHourlyRate = body.hourlyRate;
+  const hasHourlyRate =
+    rawHourlyRate !== undefined &&
+    rawHourlyRate !== null &&
+    String(rawHourlyRate).trim() !== "";
+  if (hasHourlyRate) {
+    const parsed = parseDecimalBrl(String(rawHourlyRate));
+    if (!parsed || Number(parsed) < 0 || Number(parsed) > 999999.99) {
+      fieldErrors.hourlyRate =
+        "Informe um valor da hora válido (ex.: 45,00).";
+    } else {
+      hourlyRate = parsed;
+    }
+  }
+
+  let overtimePercent: string | null = null;
+  const rawOvertimePct = body.overtimePercent;
+  const hasOvertimePct =
+    rawOvertimePct !== undefined &&
+    rawOvertimePct !== null &&
+    String(rawOvertimePct).trim() !== "";
+  if (hasOvertimePct) {
+    const cleaned = String(rawOvertimePct).replace(/%/g, "").trim();
+    const parsed = parseDecimalBrl(cleaned);
+    if (!parsed || Number(parsed) < 0 || Number(parsed) > 500) {
+      fieldErrors.overtimePercent =
+        "Informe um percentual de hora extra válido (entre 0% e 500%).";
+    } else {
+      overtimePercent = parsed;
+    }
+  }
+
+  let holidayOvertimePercent: string | null = null;
+  const rawHolidayPct = body.holidayOvertimePercent;
+  const hasHolidayPct =
+    rawHolidayPct !== undefined &&
+    rawHolidayPct !== null &&
+    String(rawHolidayPct).trim() !== "";
+  if (hasHolidayPct) {
+    const cleaned = String(rawHolidayPct).replace(/%/g, "").trim();
+    const parsed = parseDecimalBrl(cleaned);
+    if (!parsed || Number(parsed) < 0 || Number(parsed) > 500) {
+      fieldErrors.holidayOvertimePercent =
+        "Informe um percentual de hora extra domingo/feriado válido (entre 0% e 500%).";
+    } else {
+      holidayOvertimePercent = parsed;
+    }
+  }
+
   const isActive = body.isActive === undefined ? true : Boolean(body.isActive);
 
   if (Object.keys(fieldErrors).length > 0) {
@@ -379,6 +454,124 @@ export function validateProfessionalPayload(
     workdayStartTime,
     workdayEndTime,
     workdayBreakMinutes,
+    hourlyRate,
+    overtimePercent,
+    holidayOvertimePercent,
+    isActive,
+  };
+}
+
+export function validateWorkPayload(input: unknown): ValidatedWorkPayload {
+  if (!input || typeof input !== "object") {
+    throw new WorkDiaryValidationError("Corpo da requisição inválido.");
+  }
+
+  const body = input as Record<string, unknown>;
+  const fieldErrors: Record<string, string> = {};
+
+  const name =
+    typeof body.name === "string" ? body.name.replace(/\s+/g, " ").trim() : "";
+  if (name.length < 2 || name.length > WORK_DIARY_WORK_NAME_MAX_LENGTH) {
+    fieldErrors.name = `Informe o nome da obra (entre 2 e ${WORK_DIARY_WORK_NAME_MAX_LENGTH} caracteres).`;
+  }
+
+  const rawStartDate =
+    typeof body.startDate === "string" ? body.startDate.trim() : "";
+  let startDate: string | null = null;
+  if (rawStartDate.length > 0) {
+    if (!isValidIsoDate(rawStartDate)) {
+      fieldErrors.startDate = "Informe uma data de início válida.";
+    } else {
+      startDate = rawStartDate;
+    }
+  }
+
+  const rawAddress =
+    typeof body.address === "string"
+      ? body.address.replace(/\s+/g, " ").trim()
+      : "";
+  let address: string | null = null;
+  if (rawAddress.length > 0) {
+    if (
+      rawAddress.length < 2 ||
+      rawAddress.length > WORK_DIARY_WORK_ADDRESS_MAX_LENGTH
+    ) {
+      fieldErrors.address = `O endereço deve ter entre 2 e ${WORK_DIARY_WORK_ADDRESS_MAX_LENGTH} caracteres.`;
+    } else {
+      address = rawAddress;
+    }
+  }
+
+  const hasRawLat =
+    body.latitude !== undefined &&
+    body.latitude !== null &&
+    String(body.latitude).trim() !== "";
+  const hasRawLng =
+    body.longitude !== undefined &&
+    body.longitude !== null &&
+    String(body.longitude).trim() !== "";
+
+  let latitude: number | null = null;
+  let longitude: number | null = null;
+
+  if (hasRawLat || hasRawLng) {
+    if (!hasRawLat || !hasRawLng) {
+      fieldErrors.address =
+        "Latitude e longitude devem ser informadas em conjunto.";
+    } else {
+      const parsedLat = Number(body.latitude);
+      const parsedLng = Number(body.longitude);
+      if (
+        !Number.isFinite(parsedLat) ||
+        parsedLat < -90 ||
+        parsedLat > 90 ||
+        !Number.isFinite(parsedLng) ||
+        parsedLng < -180 ||
+        parsedLng > 180
+      ) {
+        fieldErrors.address =
+          "Coordenadas de latitude/longitude inválidas para o endereço.";
+      } else {
+        latitude = Number(parsedLat.toFixed(7));
+        longitude = Number(parsedLng.toFixed(7));
+      }
+    }
+  }
+
+  const rawPlaceId =
+    typeof body.googlePlaceId === "string" ? body.googlePlaceId.trim() : "";
+  let googlePlaceId: string | null = null;
+  if (rawPlaceId.length > 0) {
+    if (rawPlaceId.length < 2 || rawPlaceId.length > 255) {
+      fieldErrors.address = "Identificador do Google Maps inválido.";
+    } else {
+      googlePlaceId = rawPlaceId;
+    }
+  }
+
+  // Se o endereço foi removido, não manter coordenadas ou placeId órfãos.
+  if (!address && !fieldErrors.address) {
+    latitude = null;
+    longitude = null;
+    googlePlaceId = null;
+  }
+
+  const isActive = body.isActive === undefined ? true : Boolean(body.isActive);
+
+  if (Object.keys(fieldErrors).length > 0) {
+    throw new WorkDiaryValidationError(
+      Object.values(fieldErrors)[0] ?? "Revise os dados da obra.",
+      fieldErrors,
+    );
+  }
+
+  return {
+    name,
+    startDate,
+    address,
+    latitude,
+    longitude,
+    googlePlaceId,
     isActive,
   };
 }
@@ -397,6 +590,16 @@ export function validateWorkDiaryEntryPayload(
     typeof body.professionalId === "string" ? body.professionalId.trim() : "";
   if (!isValidUuid(professionalId)) {
     fieldErrors.professionalId = "Selecione um profissional válido.";
+  }
+
+  const rawWorkId = typeof body.workId === "string" ? body.workId.trim() : "";
+  let workId: string | null = null;
+  if (rawWorkId.length > 0) {
+    if (!isValidUuid(rawWorkId)) {
+      fieldErrors.workId = "Selecione uma obra válida.";
+    } else {
+      workId = rawWorkId;
+    }
   }
 
   const workDate =
@@ -429,12 +632,24 @@ export function validateWorkDiaryEntryPayload(
     }
   }
 
+  const rawOvertimeMode =
+    typeof body.overtimeMode === "string"
+      ? body.overtimeMode.trim()
+      : "auto";
+  let overtimeMode: WorkDiaryOvertimeMode = "auto";
+  if (
+    rawOvertimeMode === "auto" ||
+    rawOvertimeMode === "overtime" ||
+    rawOvertimeMode === "holiday"
+  ) {
+    overtimeMode = rawOvertimeMode;
+  } else {
+    fieldErrors.overtimeMode = "Regime de hora extra inválido.";
+  }
+
   const description =
     typeof body.description === "string" ? body.description.trim() : "";
-  if (description.length < 2) {
-    fieldErrors.description =
-      "Informe o descritivo do trabalho (local e detalhes, mínimo 2 caracteres).";
-  } else if (description.length > WORK_DIARY_DESCRIPTION_MAX_LENGTH) {
+  if (description.length > WORK_DIARY_DESCRIPTION_MAX_LENGTH) {
     fieldErrors.description = `O descritivo deve ter no máximo ${WORK_DIARY_DESCRIPTION_MAX_LENGTH.toLocaleString("pt-BR")} caracteres.`;
   }
 
@@ -447,9 +662,11 @@ export function validateWorkDiaryEntryPayload(
 
   return {
     professionalId,
+    workId,
     workDate,
     startTime: startTime!,
     endTime,
+    overtimeMode,
     description,
   };
 }
@@ -458,12 +675,14 @@ export function normalizeWorkDiaryFilterParams(raw: {
   fromDate?: string | null;
   toDate?: string | null;
   professionalId?: string | null;
+  workId?: string | null;
   status?: string | null;
   search?: string | null;
 }): {
   fromDate: string;
   toDate: string;
   professionalId?: string;
+  workId?: string;
   status: WorkDiaryStatusFilter;
   search?: string;
 } {
@@ -486,6 +705,10 @@ export function normalizeWorkDiaryFilterParams(raw: {
   const professionalId =
     profRaw && profRaw !== "all" && isValidUuid(profRaw) ? profRaw : undefined;
 
+  const workRaw = raw.workId?.trim() ?? "";
+  const workId =
+    workRaw && workRaw !== "all" && isValidUuid(workRaw) ? workRaw : undefined;
+
   const statusRaw = raw.status?.trim() ?? "all";
   const status: WorkDiaryStatusFilter =
     statusRaw === "in_progress" || statusRaw === "completed"
@@ -498,6 +721,7 @@ export function normalizeWorkDiaryFilterParams(raw: {
     fromDate,
     toDate,
     professionalId,
+    workId,
     status,
     search,
   };
