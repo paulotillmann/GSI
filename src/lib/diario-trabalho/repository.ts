@@ -3,6 +3,7 @@ import type { Database } from "@/types/database";
 import { AppError } from "@/lib/errors/app-error";
 import type {
   WorkDiaryDashboardData,
+  WorkDiaryEntryTypeFilter,
   WorkDiaryEntryView,
   WorkDiaryProfessionalView,
   WorkDiaryStatusFilter,
@@ -103,10 +104,15 @@ function mapEntryRow(
     startTime,
     endTime,
     status: endTime ? "completed" : "in_progress",
+    entryType: row.entry_type === "absence" ? "absence" : "work",
+    isFullDayAbsence:
+      row.entry_type === "absence" && Boolean(row.is_full_day_absence),
     overtimeMode:
-      row.overtime_mode === "overtime" || row.overtime_mode === "holiday"
-        ? row.overtime_mode
-        : "auto",
+      row.entry_type === "absence"
+        ? "auto"
+        : row.overtime_mode === "overtime" || row.overtime_mode === "holiday"
+          ? row.overtime_mode
+          : "auto",
     grossMinutes: duration.grossMinutes,
     breakMinutesApplied: duration.breakMinutesApplied,
     netMinutes: duration.netMinutes,
@@ -414,6 +420,7 @@ export async function getWorkDiaryDashboardData(
     professionalId?: string;
     workId?: string;
     status?: WorkDiaryStatusFilter;
+    entryType?: WorkDiaryEntryTypeFilter;
     search?: string;
   },
 ): Promise<WorkDiaryDashboardData> {
@@ -470,11 +477,17 @@ export async function getWorkDiaryDashboardData(
     entries = entries.filter((entry) => entry.status === "completed");
   }
 
+  if (filters.entryType === "work") {
+    entries = entries.filter((entry) => entry.entryType === "work");
+  } else if (filters.entryType === "absence") {
+    entries = entries.filter((entry) => entry.entryType === "absence");
+  }
+
   if (filters.search) {
     const q = normalizeSearch(filters.search);
     entries = entries.filter((entry) => {
       const hay = normalizeSearch(
-        `${entry.description} ${entry.professionalName} ${entry.workName ?? ""}`,
+        `${entry.description} ${entry.professionalName} ${entry.workName ?? ""} ${entry.entryType === "absence" ? "ausencia falta" : "trabalho"}`,
       );
       return hay.includes(q);
     });
@@ -490,12 +503,28 @@ export async function getWorkDiaryDashboardData(
   let totalHolidayOvertimeMinutes = 0;
   let totalValueAcc = 0;
   let valuedEntriesCount = 0;
+  let totalAbsenceMinutes = 0;
+  let totalAbsenceValueAcc = 0;
+  let absenceEntriesCount = 0;
+  let valuedAbsenceEntriesCount = 0;
+  let workEntriesCount = 0;
   let inProgressCount = 0;
   let completedCount = 0;
   const activeProfSet = new Set<string>();
 
   for (const entry of entries) {
     activeProfSet.add(entry.professionalId);
+    if (entry.entryType === "absence") {
+      absenceEntriesCount += 1;
+      totalAbsenceMinutes += entry.netMinutes ?? 0;
+      if (entry.totalValue !== null) {
+        totalAbsenceValueAcc += entry.totalValue;
+        valuedAbsenceEntriesCount += 1;
+      }
+      continue;
+    }
+
+    workEntriesCount += 1;
     if (entry.status === "in_progress") {
       inProgressCount += 1;
     } else {
@@ -511,6 +540,9 @@ export async function getWorkDiaryDashboardData(
     }
   }
 
+  const totalValue = roundMoneyBrl(totalValueAcc);
+  const totalAbsenceValue = roundMoneyBrl(totalAbsenceValueAcc);
+
   return {
     fromDate: filters.fromDate,
     toDate: filters.toDate,
@@ -522,8 +554,15 @@ export async function getWorkDiaryDashboardData(
       totalRegularMinutes,
       totalOvertimeMinutes,
       totalHolidayOvertimeMinutes,
-      totalValue: roundMoneyBrl(totalValueAcc),
+      totalValue,
       valuedEntriesCount,
+      totalAbsenceMinutes,
+      totalAbsenceValue,
+      absenceEntriesCount,
+      valuedAbsenceEntriesCount,
+      netBalanceMinutes: totalNetMinutes - totalAbsenceMinutes,
+      netBalanceValue: roundMoneyBrl(totalValue - totalAbsenceValue),
+      workEntriesCount,
       totalEntries: entries.length,
       inProgressCount,
       completedCount,
@@ -682,6 +721,8 @@ export async function createWorkDiaryEntry(
       work_date: input.workDate,
       start_time: input.startTime,
       end_time: input.endTime,
+      entry_type: input.entryType,
+      is_full_day_absence: input.isFullDayAbsence,
       overtime_mode: input.overtimeMode,
       hourly_rate_snapshot: prof.hourly_rate,
       overtime_percent_snapshot: prof.overtime_percent,
@@ -770,6 +811,8 @@ export async function updateWorkDiaryEntry(
       work_date: input.workDate,
       start_time: input.startTime,
       end_time: input.endTime,
+      entry_type: input.entryType,
+      is_full_day_absence: input.isFullDayAbsence,
       overtime_mode: input.overtimeMode,
       ...(professionalChanged
         ? {

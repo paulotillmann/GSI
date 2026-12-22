@@ -380,6 +380,8 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
       workName: null,
       workIsActive: null,
       status: overrides.endTime ? "completed" : "in_progress",
+      entryType: "work",
+      isFullDayAbsence: false,
       overtimeMode: "auto",
       grossMinutes: overrides.netMinutes,
       breakMinutesApplied: 0,
@@ -795,6 +797,8 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
           startTime: "08:00",
           endTime: "18:00",
           status: "completed",
+          entryType: "work",
+          isFullDayAbsence: false,
           overtimeMode: "auto",
           grossMinutes: 600,
           breakMinutesApplied: 60,
@@ -828,6 +832,8 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
           startTime: "08:30",
           endTime: null,
           status: "in_progress",
+          entryType: "work",
+          isFullDayAbsence: false,
           overtimeMode: "auto",
           grossMinutes: null,
           breakMinutesApplied: 0,
@@ -861,6 +867,8 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
           startTime: "09:00",
           endTime: "12:00",
           status: "completed",
+          entryType: "work",
+          isFullDayAbsence: false,
           overtimeMode: "auto",
           grossMinutes: 180,
           breakMinutesApplied: 0,
@@ -889,6 +897,13 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
         totalHolidayOvertimeMinutes: 0,
         totalValue: 360,
         valuedEntriesCount: 2,
+        totalAbsenceMinutes: 0,
+        totalAbsenceValue: 0,
+        absenceEntriesCount: 0,
+        valuedAbsenceEntriesCount: 0,
+        netBalanceMinutes: 720,
+        netBalanceValue: 360,
+        workEntriesCount: 3,
         totalEntries: 3,
         inProgressCount: 1,
         completedCount: 2,
@@ -1016,6 +1031,287 @@ describe("Diário de Trabalho (Etapa 1) — Domínio, RBAC, Jornada e Realtime",
     expect(() =>
       validateSendWorkDiaryWhatsappInput({ phone: "123" }),
     ).toThrow(WorkDiaryValidationError);
+  });
+
+  it("valida registros de ausência, gera descritivo automático, isola hora extra e abate horas/R$ no PDF", () => {
+    // Ausência exige hora de fim
+    expect(() =>
+      validateWorkDiaryEntryPayload({
+        professionalId: PROF_ID,
+        workDate: "2026-12-03",
+        startTime: "08:00",
+        endTime: null,
+        entryType: "absence",
+        isFullDayAbsence: true,
+        description: "",
+      }),
+    ).toThrow(WorkDiaryValidationError);
+
+    // Dia todo com descritivo vazio gera texto automático e força overtimeMode = auto
+    const fullDayAbsence = validateWorkDiaryEntryPayload({
+      professionalId: PROF_ID,
+      workDate: "2026-12-03",
+      startTime: "08:00",
+      endTime: "18:00",
+      entryType: "absence",
+      isFullDayAbsence: true,
+      overtimeMode: "holiday",
+      description: "   ",
+    });
+    expect(fullDayAbsence.entryType).toBe("absence");
+    expect(fullDayAbsence.isFullDayAbsence).toBe(true);
+    expect(fullDayAbsence.overtimeMode).toBe("auto");
+    expect(fullDayAbsence.description).toBe("Ausência de trabalho — dia todo.");
+
+    // Horário específico gera descritivo com faixa de horas
+    const partialAbsence = validateWorkDiaryEntryPayload({
+      professionalId: PROF_ID,
+      workDate: "2026-12-04",
+      startTime: "14:00",
+      endTime: "16:00",
+      entryType: "absence",
+      isFullDayAbsence: false,
+      description: "",
+    });
+    expect(partialAbsence.description).toBe(
+      "Ausência de trabalho das 14:00 às 16:00.",
+    );
+
+    // Descritivo customizado pelo usuário é preservado
+    const customAbsence = validateWorkDiaryEntryPayload({
+      professionalId: PROF_ID,
+      workDate: "2026-12-04",
+      startTime: "14:00",
+      endTime: "16:00",
+      entryType: "absence",
+      isFullDayAbsence: false,
+      description: "Ausência de trabalho das 14:00 às 16:00. Consulta médica.",
+    });
+    expect(customAbsence.description).toBe(
+      "Ausência de trabalho das 14:00 às 16:00. Consulta médica.",
+    );
+
+    // Filtro por entryType
+    expect(
+      normalizeWorkDiaryFilterParams({
+        fromDate: "2026-12-01",
+        toDate: "2026-12-31",
+        entryType: "absence",
+      }).entryType,
+    ).toBe("absence");
+    expect(
+      normalizeWorkDiaryFilterParams({
+        fromDate: "2026-12-01",
+        toDate: "2026-12-31",
+        entryType: "invalido",
+      }).entryType,
+    ).toBe("all");
+
+    // Precificação: ausência no domingo usa hora normal e NÃO acumula para hora extra
+    const prof = {
+      id: PROF_ID,
+      name: "Marcos Silva",
+      whatsappE164: "+5534999991111",
+      cpf: null,
+      workdayStartTime: "08:00",
+      workdayEndTime: "18:00",
+      workdayBreakMinutes: 60,
+      workdayNetMinutes: 540,
+      hourlyRate: 30,
+      overtimePercent: 50,
+      holidayOvertimePercent: 100,
+      isActive: true,
+      entriesCount: 0,
+      createdAt: "2026-12-01T10:00:00Z",
+      updatedAt: "2026-12-01T10:00:00Z",
+    };
+    const profMap = new Map([[PROF_ID, prof]]);
+
+    const absenceEntry: WorkDiaryDashboardData["entries"][number] = {
+      id: "abs1",
+      professionalId: PROF_ID,
+      professionalName: "Marcos Silva",
+      professionalWhatsappE164: "+5534999991111",
+      professionalIsActive: true,
+      workId: null,
+      workName: null,
+      workIsActive: null,
+      workDate: "2026-12-06", // domingo
+      startTime: "08:00",
+      endTime: "10:00",
+      status: "completed",
+      entryType: "absence",
+      isFullDayAbsence: false,
+      overtimeMode: "auto",
+      grossMinutes: 120,
+      breakMinutesApplied: 0,
+      netMinutes: 120,
+      isFullWorkdayMatch: false,
+      regularMinutes: 0,
+      overtimeMinutes: 0,
+      holidayOvertimeMinutes: 0,
+      hourlyRateSnapshot: 30,
+      overtimePercentSnapshot: 50,
+      holidayOvertimePercentSnapshot: 100,
+      regularValue: null,
+      overtimeValue: null,
+      holidayOvertimeValue: null,
+      totalValue: null,
+      description: "Ausência de trabalho das 08:00 às 10:00.",
+      source: "manual",
+      createdAt: "2026-12-06T11:00:00Z",
+      updatedAt: "2026-12-06T11:00:00Z",
+    };
+    const weekdayAbsence: WorkDiaryDashboardData["entries"][number] = {
+      ...absenceEntry,
+      id: "abs-week",
+      workDate: "2026-12-02",
+      startTime: "08:00",
+      endTime: "10:00",
+      netMinutes: 120,
+    };
+    const weekdayWork: WorkDiaryDashboardData["entries"][number] = {
+      ...absenceEntry,
+      id: "work-week",
+      workDate: "2026-12-02",
+      startTime: "10:00",
+      endTime: "18:00",
+      entryType: "work",
+      netMinutes: 480,
+      description: "Manutenção elétrica",
+    };
+
+    const priced = applyDailyOvertimeAndPricing(
+      [absenceEntry, weekdayAbsence, weekdayWork],
+      [absenceEntry, weekdayAbsence, weekdayWork],
+      profMap,
+    );
+    expect(priced[0].overtimeMinutes).toBe(0);
+    expect(priced[0].holidayOvertimeMinutes).toBe(0);
+    expect(priced[0].totalValue).toBe(60); // 2h * R$ 30 (sem adicional de domingo)
+    expect(priced[2].regularMinutes).toBe(480); // ausência não empurrou trabalho para hora extra
+    expect(priced[2].overtimeMinutes).toBe(0);
+    expect(priced[2].totalValue).toBe(240);
+
+    // PDF e resumos: saldo positivo com subtração (8h - 2h = 6h, R$ 240 - R$ 60 = R$ 180)
+    const reportWithAbsence: WorkDiaryDashboardData = {
+      fromDate: "2026-12-01",
+      toDate: "2026-12-03",
+      professionals: [prof],
+      works: [],
+      entries: [priced[2], priced[1]],
+      summary: {
+        totalNetMinutes: 480,
+        totalRegularMinutes: 480,
+        totalOvertimeMinutes: 0,
+        totalHolidayOvertimeMinutes: 0,
+        totalValue: 240,
+        valuedEntriesCount: 1,
+        totalAbsenceMinutes: 120,
+        totalAbsenceValue: 60,
+        absenceEntriesCount: 1,
+        valuedAbsenceEntriesCount: 1,
+        netBalanceMinutes: 360,
+        netBalanceValue: 180,
+        workEntriesCount: 1,
+        totalEntries: 2,
+        inProgressCount: 0,
+        completedCount: 1,
+        activeProfessionalsInPeriod: 1,
+      },
+    };
+
+    const grouped = groupWorkDiaryEntriesByProfessional(reportWithAbsence.entries);
+    expect(grouped[0].totalNetMinutes).toBe(480);
+    expect(grouped[0].totalAbsenceMinutes).toBe(120);
+    expect(grouped[0].netBalanceMinutes).toBe(360);
+    expect(grouped[0].netBalanceValue).toBe(180);
+
+    const pdfText = generateWorkDiaryReportPdfBuffer({
+      data: reportWithAbsence,
+      filters: {
+        fromDate: "2026-12-01",
+        toDate: "2026-12-03",
+        status: "all",
+        includeValues: true,
+      },
+      generatedAt: new Date("2026-12-03T19:00:00Z"),
+    }).toString("latin1");
+
+    expect(pdfText).toContain("[AUS");
+    expect(pdfText).toContain("-2h00");
+    expect(pdfText).toContain("6h00");
+    expect(pdfText).toContain("180,00");
+    expect(pdfText).toContain("60,00");
+
+    // Saldo negativo quando só há ausência no filtro
+    const negativeOnlyData: WorkDiaryDashboardData = {
+      ...reportWithAbsence,
+      entries: [{ ...priced[1], isFullDayAbsence: true, netMinutes: 540, totalValue: 270 }],
+      summary: {
+        ...reportWithAbsence.summary,
+        totalNetMinutes: 0,
+        totalRegularMinutes: 0,
+        totalValue: 0,
+        valuedEntriesCount: 0,
+        totalAbsenceMinutes: 540,
+        totalAbsenceValue: 270,
+        netBalanceMinutes: -540,
+        netBalanceValue: -270,
+        workEntriesCount: 0,
+        totalEntries: 1,
+        completedCount: 0,
+      },
+    };
+    const negativePdfText = generateWorkDiaryReportPdfBuffer({
+      data: negativeOnlyData,
+      filters: {
+        fromDate: "2026-12-02",
+        toDate: "2026-12-02",
+        status: "all",
+        includeValues: true,
+      },
+      generatedAt: new Date("2026-12-03T19:00:00Z"),
+    }).toString("latin1");
+    expect(negativePdfText).toContain("-9h00");
+    expect(negativePdfText).toContain("270,00");
+
+    // Captions WhatsApp e E-mail refletem saldo líquido
+    const waCaption = buildDefaultWorkDiaryWhatsappCaption({
+      fromDate: "2026-12-01",
+      toDate: "2026-12-03",
+      totalEntries: 2,
+      totalNetMinutes: 480,
+      totalAbsenceMinutes: 120,
+      includeValues: true,
+      totalValue: 240,
+      totalAbsenceValue: 60,
+    });
+    expect(waCaption).toContain("-2h00");
+    expect(waCaption).toContain("6h00");
+    expect(waCaption).toContain("180,00");
+
+    const emailDraft = buildDefaultWorkDiaryEmailDraft({
+      fromDate: "2026-12-01",
+      toDate: "2026-12-03",
+      totalEntries: 2,
+      totalNetMinutes: 480,
+      totalAbsenceMinutes: 120,
+      includeValues: true,
+      totalValue: 240,
+      totalAbsenceValue: 60,
+    });
+    expect(emailDraft.body).toContain("Ausências (-): -2h00");
+    expect(emailDraft.body).toContain("Total líquido: 6h00");
+    expect(emailDraft.body).toContain("180,00");
+
+    const qsWithType = buildWorkDiaryReportQueryString({
+      fromDate: "2026-12-01",
+      toDate: "2026-12-03",
+      status: "all",
+      entryType: "absence",
+    });
+    expect(qsWithType).toContain("entryType=absence");
   });
 });
 

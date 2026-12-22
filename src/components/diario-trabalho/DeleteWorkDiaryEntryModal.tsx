@@ -97,6 +97,7 @@ export function DeleteWorkDiaryEntryModal({
             >
               <div style={{ fontWeight: 700, marginBottom: 4 }}>
                 {entry.professionalName}
+                {entry.entryType === "absence" ? " (Ausência)" : ""}
               </div>
               <div className="muted" style={{ fontSize: "var(--fs-xs)", marginBottom: 6 }}>
                 {formatDateBrFromIso(entry.workDate)} · {entry.startTime}

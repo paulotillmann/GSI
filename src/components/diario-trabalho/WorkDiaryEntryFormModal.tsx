@@ -1,15 +1,18 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { formatCurrencyBrl } from "@/lib/format/br";
 import {
+  WORK_DIARY_ENTRY_TYPE_LABELS,
   WORK_DIARY_OVERTIME_MODE_LABELS,
+  type WorkDiaryEntryType,
   type WorkDiaryEntryView,
   type WorkDiaryOvertimeMode,
   type WorkDiaryProfessionalView,
   type WorkDiaryWorkView,
 } from "@/lib/diario-trabalho/types";
 import {
+  buildAbsenceDescription,
   computeEntryDuration,
   formatMinutesToHoursLabel,
   getCurrentTimeHHMMSaoPaulo,
@@ -95,11 +98,26 @@ export function WorkDiaryEntryFormModal({
     }
     return entry.endTime ?? "";
   });
+  const [entryType, setEntryType] = useState<WorkDiaryEntryType>(() =>
+    mode === "close" ? "work" : entry?.entryType ?? "work",
+  );
+  const [isFullDayAbsence, setIsFullDayAbsence] = useState<boolean>(() =>
+    entry?.entryType === "absence" ? entry.isFullDayAbsence : false,
+  );
   const [overtimeMode, setOvertimeMode] = useState<WorkDiaryOvertimeMode>(
     () => entry?.overtimeMode ?? "auto",
   );
   const [description, setDescription] = useState(() =>
     entry ? entry.description : "",
+  );
+  const lastAutoDescRef = useRef<string | null>(
+    entry && entry.entryType === "absence" && entry.endTime
+      ? buildAbsenceDescription({
+          isFullDayAbsence: entry.isFullDayAbsence,
+          startTime: entry.startTime,
+          endTime: entry.endTime,
+        })
+      : null,
   );
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -146,13 +164,14 @@ export function WorkDiaryEntryFormModal({
     return computeSingleEntryPricingPreview({
       workDate,
       netMinutes: durationPreview.netMinutes,
-      overtimeMode,
+      entryType,
+      overtimeMode: entryType === "absence" ? "auto" : overtimeMode,
       workdayNetMinutes: selectedProfessional?.workdayNetMinutes ?? null,
       hourlyRate: effectiveRate,
       overtimePercent: effectiveOtPct,
       holidayOvertimePercent: effectiveHolPct,
     });
-  }, [durationPreview, entry, professionalId, selectedProfessional, workDate, overtimeMode]);
+  }, [durationPreview, entry, entryType, professionalId, selectedProfessional, workDate, overtimeMode]);
 
   if (!open) return null;
 
@@ -170,6 +189,105 @@ export function WorkDiaryEntryFormModal({
     });
   }
 
+  const isAbsence = entryType === "absence";
+
+  function syncAbsenceDescription(params: {
+    nextIsFullDay: boolean;
+    nextStart: string;
+    nextEnd: string;
+  }) {
+    if (!params.nextStart || !params.nextEnd) return;
+    if (
+      !params.nextIsFullDay &&
+      timeToMinutes(params.nextEnd) <= timeToMinutes(params.nextStart)
+    ) {
+      return;
+    }
+    const nextAuto = buildAbsenceDescription({
+      isFullDayAbsence: params.nextIsFullDay,
+      startTime: params.nextStart,
+      endTime: params.nextEnd,
+    });
+    setDescription((prev) => {
+      const trimmed = prev.trim();
+      if (!trimmed || trimmed === lastAutoDescRef.current) {
+        lastAutoDescRef.current = nextAuto;
+        return nextAuto;
+      }
+      return prev;
+    });
+  }
+
+  function handleEntryTypeChange(nextType: WorkDiaryEntryType) {
+    setEntryType(nextType);
+    clearFieldError("entryType");
+    clearFieldError("endTime");
+    if (nextType === "absence") {
+      setOvertimeMode("auto");
+      const hasWorkday = Boolean(
+        selectedProfessional?.workdayStartTime &&
+          selectedProfessional?.workdayEndTime,
+      );
+      if (hasWorkday && selectedProfessional) {
+        const s = selectedProfessional.workdayStartTime!;
+        const e = selectedProfessional.workdayEndTime!;
+        setIsFullDayAbsence(true);
+        setStartTime(s);
+        setEndTime(e);
+        syncAbsenceDescription({
+          nextIsFullDay: true,
+          nextStart: s,
+          nextEnd: e,
+        });
+      } else {
+        setIsFullDayAbsence(false);
+        if (startTime && endTime) {
+          syncAbsenceDescription({
+            nextIsFullDay: false,
+            nextStart: startTime,
+            nextEnd: endTime,
+          });
+        }
+      }
+    } else {
+      setIsFullDayAbsence(false);
+      setDescription((prev) => {
+        if (prev.trim() === lastAutoDescRef.current) {
+          lastAutoDescRef.current = null;
+          return "";
+        }
+        return prev;
+      });
+    }
+  }
+
+  function handleAbsenceModeChange(nextFullDay: boolean) {
+    setIsFullDayAbsence(nextFullDay);
+    clearFieldError("startTime");
+    clearFieldError("endTime");
+    if (
+      nextFullDay &&
+      selectedProfessional?.workdayStartTime &&
+      selectedProfessional?.workdayEndTime
+    ) {
+      const s = selectedProfessional.workdayStartTime;
+      const e = selectedProfessional.workdayEndTime;
+      setStartTime(s);
+      setEndTime(e);
+      syncAbsenceDescription({
+        nextIsFullDay: true,
+        nextStart: s,
+        nextEnd: e,
+      });
+    } else {
+      syncAbsenceDescription({
+        nextIsFullDay: false,
+        nextStart: startTime,
+        nextEnd: endTime,
+      });
+    }
+  }
+
   function handleApplyFullWorkday() {
     if (
       !selectedProfessional?.workdayStartTime ||
@@ -177,8 +295,18 @@ export function WorkDiaryEntryFormModal({
     ) {
       return;
     }
-    setStartTime(selectedProfessional.workdayStartTime);
-    setEndTime(selectedProfessional.workdayEndTime);
+    const s = selectedProfessional.workdayStartTime;
+    const e = selectedProfessional.workdayEndTime;
+    setStartTime(s);
+    setEndTime(e);
+    if (isAbsence) {
+      setIsFullDayAbsence(true);
+      syncAbsenceDescription({
+        nextIsFullDay: true,
+        nextStart: s,
+        nextEnd: e,
+      });
+    }
     clearFieldError("startTime");
     clearFieldError("endTime");
   }
@@ -195,6 +323,13 @@ export function WorkDiaryEntryFormModal({
       return;
     }
 
+    if (isAbsence && !endTime.trim()) {
+      setFieldErrors({
+        endTime: "Informe a hora de fim para registrar uma ausência de trabalho.",
+      });
+      return;
+    }
+
     setSubmitting(true);
     try {
       const payload = {
@@ -203,7 +338,9 @@ export function WorkDiaryEntryFormModal({
         workDate,
         startTime,
         endTime: endTime.trim() || null,
-        overtimeMode,
+        entryType,
+        isFullDayAbsence: isAbsence ? isFullDayAbsence : false,
+        overtimeMode: isAbsence ? "auto" : overtimeMode,
         description,
       };
 
@@ -248,8 +385,12 @@ export function WorkDiaryEntryFormModal({
     mode === "close"
       ? "Encerrar trabalho em andamento"
       : mode === "edit"
-        ? "Editar registro do Diário de Trabalho"
-        : "Novo registro no Diário de Trabalho";
+        ? isAbsence
+          ? "Editar registro de ausência"
+          : "Editar registro do Diário de Trabalho"
+        : isAbsence
+          ? "Registrar ausência de trabalho"
+          : "Novo registro no Diário de Trabalho";
 
   return (
     <>
@@ -273,7 +414,9 @@ export function WorkDiaryEntryFormModal({
                 <p>
                   {mode === "close"
                     ? "Informe o horário de término e complemente o descritivo se necessário."
-                    : "Registre o dia, o horário de início (e fim, se já concluído) e o descritivo com o local e atividades."}
+                    : isAbsence
+                      ? "Informe o profissional, a data e o período de ausência (dia todo ou horário específico). As horas serão subtraídas no relatório PDF."
+                      : "Registre o dia, o horário de início (e fim, se já concluído) e o descritivo com o local e atividades."}
                 </p>
               </div>
               <button
@@ -316,6 +459,30 @@ export function WorkDiaryEntryFormModal({
                 </div>
               ) : null}
 
+              {mode !== "close" ? (
+                <div className="field">
+                  <span>Tipo de registro</span>
+                  <div
+                    className="chips"
+                    role="group"
+                    aria-label="Tipo de registro"
+                  >
+                    {(["work", "absence"] as const).map((typeKey) => (
+                      <button
+                        key={typeKey}
+                        type="button"
+                        className="chip"
+                        aria-pressed={entryType === typeKey}
+                        onClick={() => handleEntryTypeChange(typeKey)}
+                        disabled={submitting}
+                      >
+                        {WORK_DIARY_ENTRY_TYPE_LABELS[typeKey]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
               <div className="formgrid">
                 <label className="field">
                   <span>Profissional *</span>
@@ -323,8 +490,27 @@ export function WorkDiaryEntryFormModal({
                     className={`select ${fieldErrors.professionalId ? "is-bad" : ""}`}
                     value={professionalId}
                     onChange={(e) => {
-                      setProfessionalId(e.target.value);
+                      const nextProfId = e.target.value;
+                      setProfessionalId(nextProfId);
                       clearFieldError("professionalId");
+                      if (isAbsence && isFullDayAbsence) {
+                        const nextProf =
+                          professionals.find((p) => p.id === nextProfId) ?? null;
+                        if (
+                          nextProf?.workdayStartTime &&
+                          nextProf?.workdayEndTime
+                        ) {
+                          setStartTime(nextProf.workdayStartTime);
+                          setEndTime(nextProf.workdayEndTime);
+                          syncAbsenceDescription({
+                            nextIsFullDay: true,
+                            nextStart: nextProf.workdayStartTime,
+                            nextEnd: nextProf.workdayEndTime,
+                          });
+                        } else {
+                          setIsFullDayAbsence(false);
+                        }
+                      }
                     }}
                     disabled={submitting || selectableProfessionals.length === 0}
                     required
@@ -361,7 +547,7 @@ export function WorkDiaryEntryFormModal({
                 </label>
               </div>
 
-              <div className="formgrid">
+              <div className={isAbsence ? "" : "formgrid"}>
                 <div className="field">
                   <div className="quote-notes-head">
                     <label
@@ -407,45 +593,78 @@ export function WorkDiaryEntryFormModal({
                   ) : null}
                 </div>
 
-                <label className="field">
-                  <span>Regime de horas</span>
-                  <select
-                    className={`select ${fieldErrors.overtimeMode ? "is-bad" : ""}`}
-                    value={overtimeMode}
-                    onChange={(e) => {
-                      setOvertimeMode(e.target.value as WorkDiaryOvertimeMode);
-                      clearFieldError("overtimeMode");
-                    }}
-                    disabled={submitting}
-                  >
-                    {(
-                      ["auto", "overtime", "holiday"] as const
-                    ).map((opt) => (
-                      <option key={opt} value={opt}>
-                        {WORK_DIARY_OVERTIME_MODE_LABELS[opt]}
-                      </option>
-                    ))}
-                  </select>
-                  {fieldErrors.overtimeMode ? (
-                    <small className="bad">{fieldErrors.overtimeMode}</small>
-                  ) : overtimeMode === "auto" && workDateDow === 0 ? (
-                    <small className="muted">
-                      Domingo: aplica automaticamente % de domingo/feriado.
-                    </small>
-                  ) : overtimeMode === "auto" && workDateDow === 6 ? (
-                    <small className="muted">
-                      Sábado: aplica automaticamente % de hora extra normal.
-                    </small>
-                  ) : null}
-                </label>
+                {!isAbsence ? (
+                  <label className="field">
+                    <span>Regime de horas</span>
+                    <select
+                      className={`select ${fieldErrors.overtimeMode ? "is-bad" : ""}`}
+                      value={overtimeMode}
+                      onChange={(e) => {
+                        setOvertimeMode(e.target.value as WorkDiaryOvertimeMode);
+                        clearFieldError("overtimeMode");
+                      }}
+                      disabled={submitting}
+                    >
+                      {(["auto", "overtime", "holiday"] as const).map((opt) => (
+                        <option key={opt} value={opt}>
+                          {WORK_DIARY_OVERTIME_MODE_LABELS[opt]}
+                        </option>
+                      ))}
+                    </select>
+                    {fieldErrors.overtimeMode ? (
+                      <small className="bad">{fieldErrors.overtimeMode}</small>
+                    ) : overtimeMode === "auto" && workDateDow === 0 ? (
+                      <small className="muted">
+                        Domingo: aplica automaticamente % de domingo/feriado.
+                      </small>
+                    ) : overtimeMode === "auto" && workDateDow === 6 ? (
+                      <small className="muted">
+                        Sábado: aplica automaticamente % de hora extra normal.
+                      </small>
+                    ) : null}
+                  </label>
+                ) : null}
               </div>
 
               <div className="work-diary-time-block">
                 <div className="work-diary-time-block__head">
                   <span className="work-diary-time-block__label">
-                    Horário do trabalho
+                    {isAbsence ? "Período da ausência" : "Horário do trabalho"}
                   </span>
-                  {hasConfiguredWorkday && selectedProfessional ? (
+                  {isAbsence ? (
+                    <div
+                      className="chips"
+                      role="group"
+                      aria-label="Duração da ausência"
+                    >
+                      <button
+                        type="button"
+                        className="chip"
+                        aria-pressed={isFullDayAbsence}
+                        onClick={() => handleAbsenceModeChange(true)}
+                        disabled={submitting || !hasConfiguredWorkday}
+                        title={
+                          hasConfiguredWorkday && selectedProfessional
+                            ? `Preencher com a jornada padrão (${selectedProfessional.workdayStartTime} – ${selectedProfessional.workdayEndTime})`
+                            : "Configure a jornada padrão do profissional para usar a opção Dia todo"
+                        }
+                      >
+                        Dia todo
+                        {hasConfiguredWorkday && selectedProfessional
+                          ? ` (${selectedProfessional.workdayStartTime} – ${selectedProfessional.workdayEndTime})`
+                          : ""}
+                      </button>
+                      <button
+                        type="button"
+                        className="chip"
+                        aria-pressed={!isFullDayAbsence}
+                        onClick={() => handleAbsenceModeChange(false)}
+                        disabled={submitting}
+                      >
+                        Horário específico
+                      </button>
+                    </div>
+                  ) : hasConfiguredWorkday && selectedProfessional ? (
                     <button
                       type="button"
                       className="btn btn--sm"
@@ -459,6 +678,13 @@ export function WorkDiaryEntryFormModal({
                   ) : null}
                 </div>
 
+                {isAbsence && !hasConfiguredWorkday && selectedProfessional ? (
+                  <small className="muted" style={{ display: "block" }}>
+                    Este profissional não possui jornada padrão configurada.
+                    Informe manualmente a hora de início e fim da ausência.
+                  </small>
+                ) : null}
+
                 <div className="formgrid">
                   <label className="field">
                     <span>Hora de início *</span>
@@ -467,7 +693,16 @@ export function WorkDiaryEntryFormModal({
                       className={`input ${fieldErrors.startTime ? "is-bad" : ""}`}
                       value={startTime}
                       onChange={(e) => {
-                        setStartTime(e.target.value);
+                        const nextStart = e.target.value;
+                        setStartTime(nextStart);
+                        if (isAbsence) {
+                          setIsFullDayAbsence(false);
+                          syncAbsenceDescription({
+                            nextIsFullDay: false,
+                            nextStart,
+                            nextEnd: endTime,
+                          });
+                        }
                         clearFieldError("startTime");
                         clearFieldError("endTime");
                       }}
@@ -481,23 +716,33 @@ export function WorkDiaryEntryFormModal({
 
                   <label className="field">
                     <span>
-                      Hora de fim {mode === "close" ? "*" : "(opcional)"}
+                      Hora de fim{" "}
+                      {mode === "close" || isAbsence ? "*" : "(opcional)"}
                     </span>
                     <input
                       type="time"
                       className={`input ${fieldErrors.endTime ? "is-bad" : ""}`}
                       value={endTime}
                       onChange={(e) => {
-                        setEndTime(e.target.value);
+                        const nextEnd = e.target.value;
+                        setEndTime(nextEnd);
+                        if (isAbsence) {
+                          setIsFullDayAbsence(false);
+                          syncAbsenceDescription({
+                            nextIsFullDay: false,
+                            nextStart: startTime,
+                            nextEnd,
+                          });
+                        }
                         clearFieldError("endTime");
                       }}
                       disabled={submitting}
                       autoFocus={mode === "close"}
-                      required={mode === "close"}
+                      required={mode === "close" || isAbsence}
                     />
                     {fieldErrors.endTime ? (
                       <small className="bad">{fieldErrors.endTime}</small>
-                    ) : !endTime && mode !== "close" ? (
+                    ) : !endTime && mode !== "close" && !isAbsence ? (
                       <small className="muted">
                         Deixe em branco para salvar como &ldquo;Em andamento&rdquo;.
                       </small>
@@ -507,48 +752,74 @@ export function WorkDiaryEntryFormModal({
 
                 {durationPreview && durationPreview.netMinutes !== null ? (
                   <div className="work-diary-duration-hint">
-                    <span>
-                      Duração calculada:{" "}
-                      <strong>
-                        {formatMinutesToHoursLabel(durationPreview.netMinutes)}
-                      </strong>
-                    </span>
-                    {durationPreview.breakMinutesApplied > 0 ? (
-                      <span className="muted">
-                        (−{durationPreview.breakMinutesApplied} min de intervalo)
-                      </span>
-                    ) : null}
-                    {pricingPreview && pricingPreview.holidayOvertimeMinutes > 0 ? (
-                      <span className="muted">
-                        · Dom./Fer.:{" "}
-                        <strong>
-                          {formatMinutesToHoursLabel(
-                            pricingPreview.holidayOvertimeMinutes,
-                          )}
-                        </strong>
-                      </span>
-                    ) : pricingPreview && pricingPreview.overtimeMinutes > 0 ? (
-                      <span className="muted">
-                        ·{" "}
-                        {pricingPreview.regularMinutes > 0
-                          ? `${formatMinutesToHoursLabel(pricingPreview.regularMinutes)} normal + `
-                          : ""}
-                        <strong>
-                          {formatMinutesToHoursLabel(
-                            pricingPreview.overtimeMinutes,
-                          )}{" "}
-                          extra
-                        </strong>
-                      </span>
-                    ) : null}
-                    {pricingPreview && pricingPreview.totalValue !== null ? (
-                      <span>
-                        · Valor estimado:{" "}
-                        <strong className="num">
-                          {formatCurrencyBrl(pricingPreview.totalValue)}
-                        </strong>
-                      </span>
-                    ) : null}
+                    {isAbsence ? (
+                      <>
+                        <span>
+                          Ausência a abater no PDF:{" "}
+                          <strong style={{ color: "var(--bad)" }}>
+                            -{formatMinutesToHoursLabel(durationPreview.netMinutes)}
+                          </strong>
+                        </span>
+                        {durationPreview.breakMinutesApplied > 0 ? (
+                          <span className="muted">
+                            (−{durationPreview.breakMinutesApplied} min de intervalo)
+                          </span>
+                        ) : null}
+                        {pricingPreview && pricingPreview.totalValue !== null ? (
+                          <span>
+                            · Desconto estimado:{" "}
+                            <strong className="num" style={{ color: "var(--bad)" }}>
+                              {formatCurrencyBrl(-pricingPreview.totalValue)}
+                            </strong>
+                          </span>
+                        ) : null}
+                      </>
+                    ) : (
+                      <>
+                        <span>
+                          Duração calculada:{" "}
+                          <strong>
+                            {formatMinutesToHoursLabel(durationPreview.netMinutes)}
+                          </strong>
+                        </span>
+                        {durationPreview.breakMinutesApplied > 0 ? (
+                          <span className="muted">
+                            (−{durationPreview.breakMinutesApplied} min de intervalo)
+                          </span>
+                        ) : null}
+                        {pricingPreview && pricingPreview.holidayOvertimeMinutes > 0 ? (
+                          <span className="muted">
+                            · Dom./Fer.:{" "}
+                            <strong>
+                              {formatMinutesToHoursLabel(
+                                pricingPreview.holidayOvertimeMinutes,
+                              )}
+                            </strong>
+                          </span>
+                        ) : pricingPreview && pricingPreview.overtimeMinutes > 0 ? (
+                          <span className="muted">
+                            ·{" "}
+                            {pricingPreview.regularMinutes > 0
+                              ? `${formatMinutesToHoursLabel(pricingPreview.regularMinutes)} normal + `
+                              : ""}
+                            <strong>
+                              {formatMinutesToHoursLabel(
+                                pricingPreview.overtimeMinutes,
+                              )}{" "}
+                              extra
+                            </strong>
+                          </span>
+                        ) : null}
+                        {pricingPreview && pricingPreview.totalValue !== null ? (
+                          <span>
+                            · Valor estimado:{" "}
+                            <strong className="num">
+                              {formatCurrencyBrl(pricingPreview.totalValue)}
+                            </strong>
+                          </span>
+                        ) : null}
+                      </>
+                    )}
                   </div>
                 ) : null}
               </div>
@@ -559,7 +830,9 @@ export function WorkDiaryEntryFormModal({
                     htmlFor="work-diary-description"
                     className="quote-notes-head__label"
                   >
-                    Descritivo do trabalho (opcional)
+                    {isAbsence
+                      ? "Descritivo da ausência (editável)"
+                      : "Descritivo do trabalho (opcional)"}
                   </label>
                   <small className="muted">
                     {descLength.toLocaleString("pt-BR")} /{" "}
@@ -575,10 +848,20 @@ export function WorkDiaryEntryFormModal({
                     setDescription(e.target.value);
                     clearFieldError("description");
                   }}
-                  placeholder="Ex.: Instalação do quadro de comando do poço artesiano e testes de carga..."
+                  placeholder={
+                    isAbsence
+                      ? "Ex.: Ausência de trabalho — dia todo. Motivo: consulta médica."
+                      : "Ex.: Instalação do quadro de comando do poço artesiano e testes de carga..."
+                  }
                   maxLength={WORK_DIARY_DESCRIPTION_MAX_LENGTH}
                   disabled={submitting}
                 />
+                {isAbsence ? (
+                  <small className="muted">
+                    Se ficar em branco ao salvar, o sistema gera automaticamente a
+                    mensagem padrão de ausência de trabalho.
+                  </small>
+                ) : null}
                 {fieldErrors.description ? (
                   <small className="bad">{fieldErrors.description}</small>
                 ) : null}
@@ -605,7 +888,9 @@ export function WorkDiaryEntryFormModal({
                     ? "Confirmar encerramento"
                     : mode === "edit"
                       ? "Salvar alterações"
-                      : "Registrar no diário"}
+                      : isAbsence
+                        ? "Registrar ausência"
+                        : "Registrar no diário"}
               </button>
             </div>
           </form>

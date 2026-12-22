@@ -6,7 +6,10 @@ import type {
   WorkDiaryProfessionalView,
   WorkDiarySummary,
 } from "@/lib/diario-trabalho/types";
-import { formatMinutesToHoursLabel } from "@/lib/diario-trabalho/validators";
+import {
+  formatMinutesToHoursLabel,
+  formatSignedMinutesToHoursLabel,
+} from "@/lib/diario-trabalho/validators";
 import {
   buildDefaultWorkDiaryEmailDraft,
   buildDefaultWorkDiaryWhatsappCaption,
@@ -15,6 +18,7 @@ import {
   buildWorkDiaryReportQueryString,
   formatReportPeriodLabel,
   isValidEmailAddress,
+  WORK_DIARY_ENTRY_TYPE_FILTER_LABELS,
   WORK_DIARY_STATUS_LABELS,
   type WorkDiaryReportFilters,
 } from "@/lib/diario-trabalho/report";
@@ -52,8 +56,10 @@ export function WorkDiaryReportModal({
       workName: filters.workName,
       totalEntries: summary.totalEntries,
       totalNetMinutes: summary.totalNetMinutes,
+      totalAbsenceMinutes: summary.totalAbsenceMinutes,
       includeValues: false,
       totalValue: summary.totalValue,
+      totalAbsenceValue: summary.totalAbsenceValue,
     }),
   );
 
@@ -65,8 +71,10 @@ export function WorkDiaryReportModal({
     workName: filters.workName,
     totalEntries: summary.totalEntries,
     totalNetMinutes: summary.totalNetMinutes,
+    totalAbsenceMinutes: summary.totalAbsenceMinutes,
     includeValues: false,
     totalValue: summary.totalValue,
+    totalAbsenceValue: summary.totalAbsenceValue,
   });
   const [emailTo, setEmailTo] = useState("");
   const [emailSubject, setEmailSubject] = useState(defaultEmail.subject);
@@ -100,8 +108,10 @@ export function WorkDiaryReportModal({
         workName: filters.workName,
         totalEntries: summary.totalEntries,
         totalNetMinutes: summary.totalNetMinutes,
+        totalAbsenceMinutes: summary.totalAbsenceMinutes,
         includeValues: checked,
         totalValue: summary.totalValue,
+        totalAbsenceValue: summary.totalAbsenceValue,
       }),
     );
     const nextEmail = buildDefaultWorkDiaryEmailDraft({
@@ -111,8 +121,10 @@ export function WorkDiaryReportModal({
       workName: filters.workName,
       totalEntries: summary.totalEntries,
       totalNetMinutes: summary.totalNetMinutes,
+      totalAbsenceMinutes: summary.totalAbsenceMinutes,
       includeValues: checked,
       totalValue: summary.totalValue,
+      totalAbsenceValue: summary.totalAbsenceValue,
     });
     setEmailBody(nextEmail.body);
   }
@@ -185,6 +197,7 @@ export function WorkDiaryReportModal({
               professionalId: filters.professionalId ?? "all",
               workId: filters.workId ?? "all",
               status: filters.status,
+              entryType: filters.entryType ?? "all",
               search: filters.search ?? "",
               includeValues,
             },
@@ -312,6 +325,11 @@ export function WorkDiaryReportModal({
                       Status: {WORK_DIARY_STATUS_LABELS[filters.status]}
                     </StatusPill>
                   ) : null}
+                  {filters.entryType && filters.entryType !== "all" ? (
+                    <StatusPill tone="neutral" plain>
+                      Tipo: {WORK_DIARY_ENTRY_TYPE_FILTER_LABELS[filters.entryType]}
+                    </StatusPill>
+                  ) : null}
                   {filters.search?.trim() ? (
                     <StatusPill tone="neutral" plain>
                       Busca: &ldquo;{filters.search.trim()}&rdquo;
@@ -324,12 +342,43 @@ export function WorkDiaryReportModal({
                     {summary.totalEntries === 1 ? "registro" : "registros"}
                   </span>
                   <span>•</span>
-                  <span>
-                    Horas trabalhadas:{" "}
-                    <strong>
-                      {formatMinutesToHoursLabel(summary.totalNetMinutes)}
-                    </strong>
-                  </span>
+                  {summary.totalAbsenceMinutes > 0 ? (
+                    <>
+                      <span>
+                        Trabalhadas:{" "}
+                        <strong>
+                          {formatMinutesToHoursLabel(summary.totalNetMinutes)}
+                        </strong>
+                      </span>
+                      <span>•</span>
+                      <span style={{ color: "var(--bad)", fontWeight: 600 }}>
+                        Ausências: -{formatMinutesToHoursLabel(summary.totalAbsenceMinutes)}
+                      </span>
+                      <span>•</span>
+                      <span>
+                        Líquido:{" "}
+                        <strong
+                          style={{
+                            color:
+                              summary.netBalanceMinutes < 0
+                                ? "var(--bad)"
+                                : undefined,
+                          }}
+                        >
+                          {formatSignedMinutesToHoursLabel(
+                            summary.netBalanceMinutes,
+                          )}
+                        </strong>
+                      </span>
+                    </>
+                  ) : (
+                    <span>
+                      Horas trabalhadas:{" "}
+                      <strong>
+                        {formatMinutesToHoursLabel(summary.totalNetMinutes)}
+                      </strong>
+                    </span>
+                  )}
                   {summary.inProgressCount > 0 ? (
                     <>
                       <span>•</span>
@@ -338,13 +387,30 @@ export function WorkDiaryReportModal({
                       </span>
                     </>
                   ) : null}
-                  {includeValues && summary.valuedEntriesCount > 0 ? (
+                  {includeValues &&
+                  (summary.valuedEntriesCount > 0 ||
+                    summary.valuedAbsenceEntriesCount > 0) ? (
                     <>
                       <span>•</span>
                       <span>
-                        Valor:{" "}
-                        <strong className="num">
-                          {formatCurrencyBrl(summary.totalValue)}
+                        {summary.totalAbsenceMinutes > 0
+                          ? "Valor líquido: "
+                          : "Valor: "}
+                        <strong
+                          className="num"
+                          style={{
+                            color:
+                              summary.totalAbsenceMinutes > 0 &&
+                              summary.netBalanceValue < 0
+                                ? "var(--bad)"
+                                : undefined,
+                          }}
+                        >
+                          {formatCurrencyBrl(
+                            summary.totalAbsenceMinutes > 0
+                              ? summary.netBalanceValue
+                              : summary.totalValue,
+                          )}
                         </strong>
                       </span>
                     </>

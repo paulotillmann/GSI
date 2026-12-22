@@ -5,6 +5,7 @@ import { formatCurrencyBrl, formatPhoneBr } from "@/lib/format/br";
 import {
   WORK_DIARY_SOURCE_LABELS,
   type WorkDiaryDashboardData,
+  type WorkDiaryEntryTypeFilter,
   type WorkDiaryEntryView,
   type WorkDiaryPeriodPreset,
   type WorkDiaryProfessionalView,
@@ -54,6 +55,8 @@ export function WorkDiaryClient({
   const [workFilter, setWorkFilter] = useState("all");
   const [statusFilter, setStatusFilter] =
     useState<WorkDiaryStatusFilter>("all");
+  const [entryTypeFilter, setEntryTypeFilter] =
+    useState<WorkDiaryEntryTypeFilter>("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -92,6 +95,7 @@ export function WorkDiaryClient({
       professionalId?: string;
       workId?: string;
       status?: WorkDiaryStatusFilter;
+      entryType?: WorkDiaryEntryTypeFilter;
       search?: string;
       silent?: boolean;
     }) => {
@@ -100,6 +104,7 @@ export function WorkDiaryClient({
       const nextProf = overrides?.professionalId ?? professionalFilter;
       const nextWork = overrides?.workId ?? workFilter;
       const nextStatus = overrides?.status ?? statusFilter;
+      const nextEntryType = overrides?.entryType ?? entryTypeFilter;
       const nextSearch = overrides?.search ?? search;
 
       fetchAbortRef.current?.abort();
@@ -117,6 +122,7 @@ export function WorkDiaryClient({
         if (nextProf && nextProf !== "all") sp.set("professionalId", nextProf);
         if (nextWork && nextWork !== "all") sp.set("workId", nextWork);
         if (nextStatus !== "all") sp.set("status", nextStatus);
+        if (nextEntryType !== "all") sp.set("entryType", nextEntryType);
         if (nextSearch.trim()) sp.set("search", nextSearch.trim());
 
         const res = await fetch(
@@ -152,7 +158,7 @@ export function WorkDiaryClient({
         }
       }
     },
-    [fromDate, toDate, professionalFilter, workFilter, statusFilter, search, notify],
+    [fromDate, toDate, professionalFilter, workFilter, statusFilter, entryTypeFilter, search, notify],
   );
 
   useEffect(() => {
@@ -545,6 +551,29 @@ export function WorkDiaryClient({
                 </button>
               ))}
             </div>
+
+            <div className="chips" role="group" aria-label="Filtrar tipo de registro">
+              {(
+                [
+                  ["all", "Todos os tipos"],
+                  ["work", "Trabalho"],
+                  ["absence", "Ausência"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className="chip"
+                  aria-pressed={entryTypeFilter === key}
+                  onClick={() => {
+                    setEntryTypeFilter(key);
+                    void fetchDashboard({ entryType: key });
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -668,7 +697,27 @@ export function WorkDiaryClient({
                       )}
                     </td>
                     <td style={{ whiteSpace: "nowrap" }}>
-                      {entry.status === "in_progress" ? (
+                      {entry.entryType === "absence" ? (
+                        <div>
+                          <strong className="num" style={{ color: "var(--bad)" }}>
+                            -{formatMinutesToHoursLabel(entry.netMinutes ?? 0)}
+                          </strong>
+                          <div style={{ marginTop: 2 }}>
+                            <StatusPill tone="bad">
+                              {entry.isFullDayAbsence
+                                ? "Ausência · dia todo"
+                                : "Ausência"}
+                            </StatusPill>
+                          </div>
+                          {entry.breakMinutesApplied > 0 ? (
+                            <div>
+                              <small className="muted">
+                                −{entry.breakMinutesApplied} min intervalo
+                              </small>
+                            </div>
+                          ) : null}
+                        </div>
+                      ) : entry.status === "in_progress" ? (
                         <StatusPill tone="warn">Em andamento</StatusPill>
                       ) : (
                         <div>
@@ -719,16 +768,25 @@ export function WorkDiaryClient({
                       {entry.status === "in_progress" ? (
                         <span className="muted">—</span>
                       ) : entry.totalValue !== null ? (
-                        <strong
-                          title={
-                            entry.overtimeMinutes > 0 ||
-                            entry.holidayOvertimeMinutes > 0
-                              ? `Normal: ${formatCurrencyBrl(entry.regularValue ?? 0)} · Extra: ${formatCurrencyBrl((entry.overtimeValue ?? 0) + (entry.holidayOvertimeValue ?? 0))}`
-                              : `Taxa: ${formatCurrencyBrl(entry.hourlyRateSnapshot ?? 0)}/h`
-                          }
-                        >
-                          {formatCurrencyBrl(entry.totalValue)}
-                        </strong>
+                        entry.entryType === "absence" ? (
+                          <strong
+                            style={{ color: "var(--bad)" }}
+                            title={`Desconto na hora normal: ${formatCurrencyBrl(entry.hourlyRateSnapshot ?? 0)}/h`}
+                          >
+                            {formatCurrencyBrl(-entry.totalValue)}
+                          </strong>
+                        ) : (
+                          <strong
+                            title={
+                              entry.overtimeMinutes > 0 ||
+                              entry.holidayOvertimeMinutes > 0
+                                ? `Normal: ${formatCurrencyBrl(entry.regularValue ?? 0)} · Extra: ${formatCurrencyBrl((entry.overtimeValue ?? 0) + (entry.holidayOvertimeValue ?? 0))}`
+                                : `Taxa: ${formatCurrencyBrl(entry.hourlyRateSnapshot ?? 0)}/h`
+                            }
+                          >
+                            {formatCurrencyBrl(entry.totalValue)}
+                          </strong>
+                        )
                       ) : (
                         <span className="muted">—</span>
                       )}
@@ -849,7 +907,7 @@ export function WorkDiaryClient({
       <WorkDiaryReportModal
         key={
           reportModalOpen
-            ? `report-open:${data.fromDate}:${data.toDate}:${professionalFilter}:${workFilter}:${statusFilter}:${search}:${data.summary.totalEntries}:${data.summary.totalNetMinutes}`
+            ? `report-open:${data.fromDate}:${data.toDate}:${professionalFilter}:${workFilter}:${statusFilter}:${entryTypeFilter}:${search}:${data.summary.totalEntries}:${data.summary.totalNetMinutes}:${data.summary.totalAbsenceMinutes}`
             : "report-closed"
         }
         open={reportModalOpen}
@@ -862,6 +920,7 @@ export function WorkDiaryClient({
           workId: workFilter !== "all" ? workFilter : undefined,
           workName: selectedWork?.name ?? null,
           status: statusFilter,
+          entryType: entryTypeFilter,
           search: search.trim() || undefined,
         }}
         summary={data.summary}

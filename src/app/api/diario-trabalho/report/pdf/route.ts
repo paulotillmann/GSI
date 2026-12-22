@@ -22,6 +22,7 @@ export async function GET(request: NextRequest) {
       professionalId: sp.get("professionalId"),
       workId: sp.get("workId"),
       status: sp.get("status"),
+      entryType: sp.get("entryType"),
       search: sp.get("search"),
     });
 
@@ -49,6 +50,7 @@ export async function GET(request: NextRequest) {
         workId: filters.workId,
         workName: selectedWork?.name ?? null,
         status: filters.status,
+        entryType: filters.entryType,
         search: filters.search,
         includeValues,
       },

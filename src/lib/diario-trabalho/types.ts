@@ -16,6 +16,17 @@ export const WORK_DIARY_OVERTIME_MODE_LABELS: Record<
   holiday: "Feriado / Domingo",
 };
 
+export type WorkDiaryEntryType = "work" | "absence";
+export type WorkDiaryEntryTypeFilter = "all" | WorkDiaryEntryType;
+
+export const WORK_DIARY_ENTRY_TYPE_LABELS: Record<
+  WorkDiaryEntryType,
+  string
+> = {
+  work: "Trabalho",
+  absence: "Ausência",
+};
+
 export type WorkDiaryEntryStatus = "in_progress" | "completed";
 export type WorkDiaryStatusFilter = "all" | WorkDiaryEntryStatus;
 export type WorkDiaryPeriodPreset = "today" | "week" | "month" | "custom";
@@ -65,6 +76,8 @@ export interface WorkDiaryEntryView {
   startTime: string;
   endTime: string | null;
   status: WorkDiaryEntryStatus;
+  entryType: WorkDiaryEntryType;
+  isFullDayAbsence: boolean;
   overtimeMode: WorkDiaryOvertimeMode;
   grossMinutes: number | null;
   breakMinutesApplied: number;
@@ -93,6 +106,13 @@ export interface WorkDiarySummary {
   totalHolidayOvertimeMinutes: number;
   totalValue: number;
   valuedEntriesCount: number;
+  totalAbsenceMinutes: number;
+  totalAbsenceValue: number;
+  absenceEntriesCount: number;
+  valuedAbsenceEntriesCount: number;
+  netBalanceMinutes: number;
+  netBalanceValue: number;
+  workEntriesCount: number;
   totalEntries: number;
   inProgressCount: number;
   completedCount: number;

@@ -2100,6 +2100,8 @@ export interface Database {
           start_time: string;
           end_time: string | null;
           description: string;
+          entry_type: "work" | "absence";
+          is_full_day_absence: boolean;
           overtime_mode: "auto" | "overtime" | "holiday";
           hourly_rate_snapshot: number | string | null;
           overtime_percent_snapshot: number | string | null;
@@ -2120,6 +2122,8 @@ export interface Database {
           start_time: string;
           end_time?: string | null;
           description?: string;
+          entry_type?: "work" | "absence";
+          is_full_day_absence?: boolean;
           overtime_mode?: "auto" | "overtime" | "holiday";
           hourly_rate_snapshot?: number | string | null;
           overtime_percent_snapshot?: number | string | null;
@@ -2140,6 +2144,8 @@ export interface Database {
           start_time?: string;
           end_time?: string | null;
           description?: string;
+          entry_type?: "work" | "absence";
+          is_full_day_absence?: boolean;
           overtime_mode?: "auto" | "overtime" | "holiday";
           hourly_rate_snapshot?: number | string | null;
           overtime_percent_snapshot?: number | string | null;

@@ -1,4 +1,5 @@
 import type {
+  WorkDiaryEntryType,
   WorkDiaryEntryView,
   WorkDiaryOvertimeMode,
   WorkDiaryProfessionalView,
@@ -126,6 +127,7 @@ export function computeMoneyFromMinutes(params: {
 export function computeSingleEntryPricingPreview(params: {
   workDate: string;
   netMinutes: number | null;
+  entryType?: WorkDiaryEntryType;
   overtimeMode: WorkDiaryOvertimeMode;
   workdayNetMinutes: number | null;
   hourlyRate: number | null;
@@ -133,6 +135,7 @@ export function computeSingleEntryPricingPreview(params: {
   holidayOvertimePercent: number | null;
 }): EntryPricingBreakdown {
   const { netMinutes, workDate, overtimeMode, workdayNetMinutes } = params;
+  const entryType = params.entryType ?? "work";
   if (netMinutes === null || netMinutes <= 0) {
     return {
       regularMinutes: 0,
@@ -142,6 +145,23 @@ export function computeSingleEntryPricingPreview(params: {
       overtimeValue: null,
       holidayOvertimeValue: null,
       totalValue: null,
+    };
+  }
+
+  if (entryType === "absence") {
+    const money = computeMoneyFromMinutes({
+      regularMinutes: netMinutes,
+      overtimeMinutes: 0,
+      holidayOvertimeMinutes: 0,
+      hourlyRate: params.hourlyRate,
+      overtimePercent: 0,
+      holidayOvertimePercent: 0,
+    });
+    return {
+      regularMinutes: 0,
+      overtimeMinutes: 0,
+      holidayOvertimeMinutes: 0,
+      ...money,
     };
   }
 
@@ -248,6 +268,26 @@ export function applyDailyOvertimeAndPricing(
           overtimeValue: null,
           holidayOvertimeValue: null,
           totalValue: null,
+        });
+        continue;
+      }
+
+      // Registros de ausência não acumulam para hora extra nem aplicam adicional;
+      // o valor monetário é calculado sempre sobre a hora normal do profissional.
+      if (entry.entryType === "absence") {
+        const money = computeMoneyFromMinutes({
+          regularMinutes: entry.netMinutes,
+          overtimeMinutes: 0,
+          holidayOvertimeMinutes: 0,
+          hourlyRate: entry.hourlyRateSnapshot,
+          overtimePercent: 0,
+          holidayOvertimePercent: 0,
+        });
+        computedById.set(entry.id, {
+          regularMinutes: 0,
+          overtimeMinutes: 0,
+          holidayOvertimeMinutes: 0,
+          ...money,
         });
         continue;
       }

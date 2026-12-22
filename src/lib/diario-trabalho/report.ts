@@ -1,9 +1,13 @@
 import { formatCurrencyBrl, normalizePhoneBrE164 } from "@/lib/format/br";
 import { COMMERCIAL_COMPANY_PROFILE } from "@/lib/comercial/company-profile";
-import type { WorkDiaryStatusFilter } from "@/lib/diario-trabalho/types";
+import type {
+  WorkDiaryEntryTypeFilter,
+  WorkDiaryStatusFilter,
+} from "@/lib/diario-trabalho/types";
 import {
   formatDateBrFromIso,
   formatMinutesToHoursLabel,
+  formatSignedMinutesToHoursLabel,
   WorkDiaryValidationError,
 } from "@/lib/diario-trabalho/validators";
 
@@ -11,6 +15,15 @@ export const WORK_DIARY_STATUS_LABELS: Record<WorkDiaryStatusFilter, string> = {
   all: "Todos",
   in_progress: "Em andamento",
   completed: "Concluídos",
+};
+
+export const WORK_DIARY_ENTRY_TYPE_FILTER_LABELS: Record<
+  WorkDiaryEntryTypeFilter,
+  string
+> = {
+  all: "Todos",
+  work: "Trabalho",
+  absence: "Ausência",
 };
 
 export interface WorkDiaryReportFilters {
@@ -21,6 +34,7 @@ export interface WorkDiaryReportFilters {
   workId?: string;
   workName?: string | null;
   status: WorkDiaryStatusFilter;
+  entryType?: WorkDiaryEntryTypeFilter;
   search?: string;
   includeValues?: boolean;
 }
@@ -58,6 +72,9 @@ export function buildWorkDiaryReportQueryString(
   if (filters.status && filters.status !== "all") {
     sp.set("status", filters.status);
   }
+  if (filters.entryType && filters.entryType !== "all") {
+    sp.set("entryType", filters.entryType);
+  }
   if (filters.search?.trim()) {
     sp.set("search", filters.search.trim());
   }
@@ -77,8 +94,10 @@ export function buildDefaultWorkDiaryWhatsappCaption(params: {
   workName?: string | null;
   totalEntries: number;
   totalNetMinutes: number;
+  totalAbsenceMinutes?: number;
   includeValues?: boolean;
   totalValue?: number;
+  totalAbsenceValue?: number;
 }): string {
   const period = formatReportPeriodLabel(params.fromDate, params.toDate);
   const profLine = params.professionalName
@@ -87,14 +106,25 @@ export function buildDefaultWorkDiaryWhatsappCaption(params: {
   const workLine = params.workName ? `\nObra: ${params.workName}` : "";
   const countLabel =
     params.totalEntries === 1 ? "1 registro" : `${params.totalEntries} registros`;
+  const absenceMinutes = params.totalAbsenceMinutes ?? 0;
+  const absenceValue = params.totalAbsenceValue ?? 0;
+  const netMinutes = params.totalNetMinutes - absenceMinutes;
+  const netValue =
+    typeof params.totalValue === "number"
+      ? params.totalValue - absenceValue
+      : undefined;
+  const hoursSummary =
+    absenceMinutes > 0
+      ? `Trabalhado: ${formatMinutesToHoursLabel(params.totalNetMinutes)} · Ausências: -${formatMinutesToHoursLabel(absenceMinutes)} · Líquido: ${formatSignedMinutesToHoursLabel(netMinutes)}`
+      : `Total trabalhado: ${formatMinutesToHoursLabel(params.totalNetMinutes)}`;
   const valuePart =
-    params.includeValues && typeof params.totalValue === "number"
-      ? ` · Total: ${formatCurrencyBrl(params.totalValue)}`
+    params.includeValues && typeof netValue === "number"
+      ? ` · Total: ${formatCurrencyBrl(netValue)}`
       : "";
 
   return (
     `Olá! Segue em anexo o relatório do Diário de Trabalho (${period}).${profLine}${workLine}\n` +
-    `Resumo: ${countLabel} · Total trabalhado: ${formatMinutesToHoursLabel(params.totalNetMinutes)}${valuePart}.\n` +
+    `Resumo: ${countLabel} · ${hoursSummary}${valuePart}.\n` +
     `${COMMERCIAL_COMPANY_PROFILE.name}`
   );
 }
@@ -106,8 +136,10 @@ export function buildDefaultWorkDiaryEmailDraft(params: {
   workName?: string | null;
   totalEntries: number;
   totalNetMinutes: number;
+  totalAbsenceMinutes?: number;
   includeValues?: boolean;
   totalValue?: number;
+  totalAbsenceValue?: number;
 }): { subject: string; body: string } {
   const period = formatReportPeriodLabel(params.fromDate, params.toDate);
   const subjectScope = [params.professionalName, params.workName]
@@ -121,9 +153,24 @@ export function buildDefaultWorkDiaryEmailDraft(params: {
     ? `Profissional: ${params.professionalName}\n`
     : "";
   const workLine = params.workName ? `Obra: ${params.workName}\n` : "";
+  const absenceMinutes = params.totalAbsenceMinutes ?? 0;
+  const absenceValue = params.totalAbsenceValue ?? 0;
+  const netMinutes = params.totalNetMinutes - absenceMinutes;
+  const netValue =
+    typeof params.totalValue === "number"
+      ? params.totalValue - absenceValue
+      : undefined;
+  const hoursBlock =
+    absenceMinutes > 0
+      ? `Horas trabalhadas: ${formatMinutesToHoursLabel(params.totalNetMinutes)}\n` +
+        `Ausências (-): -${formatMinutesToHoursLabel(absenceMinutes)}\n` +
+        `Total líquido: ${formatSignedMinutesToHoursLabel(netMinutes)}\n`
+      : `Total de horas trabalhadas: ${formatMinutesToHoursLabel(params.totalNetMinutes)}\n`;
   const valueLine =
-    params.includeValues && typeof params.totalValue === "number"
-      ? `Valor total: ${formatCurrencyBrl(params.totalValue)}\n`
+    params.includeValues && typeof netValue === "number"
+      ? absenceValue > 0
+        ? `Valor total líquido: ${formatCurrencyBrl(netValue)}\n`
+        : `Valor total: ${formatCurrencyBrl(netValue)}\n`
       : "";
   const countLabel =
     params.totalEntries === 1 ? "1 registro" : `${params.totalEntries} registros`;
@@ -134,7 +181,7 @@ export function buildDefaultWorkDiaryEmailDraft(params: {
     `${profLine}` +
     `${workLine}` +
     `Registros: ${countLabel}\n` +
-    `Total de horas trabalhadas: ${formatMinutesToHoursLabel(params.totalNetMinutes)}\n` +
+    `${hoursBlock}` +
     `${valueLine}\n` +
     `Atenciosamente,\n` +
     `${COMMERCIAL_COMPANY_PROFILE.name}\n` +

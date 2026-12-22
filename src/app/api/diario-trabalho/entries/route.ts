@@ -25,6 +25,7 @@ export async function GET(request: NextRequest) {
       professionalId: sp.get("professionalId"),
       workId: sp.get("workId"),
       status: sp.get("status"),
+      entryType: sp.get("entryType"),
       search: sp.get("search"),
     });
 

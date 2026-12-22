@@ -7,6 +7,8 @@ import {
 } from "@/lib/format/br";
 import { isValidUuid } from "@/lib/crm/types";
 import type {
+  WorkDiaryEntryType,
+  WorkDiaryEntryTypeFilter,
   WorkDiaryOvertimeMode,
   WorkDiaryStatusFilter,
 } from "@/lib/diario-trabalho/types";
@@ -55,6 +57,8 @@ export interface ValidatedWorkDiaryEntryPayload {
   workDate: string;
   startTime: string;
   endTime: string | null;
+  entryType: WorkDiaryEntryType;
+  isFullDayAbsence: boolean;
   overtimeMode: WorkDiaryOvertimeMode;
   description: string;
 }
@@ -104,6 +108,25 @@ export function formatMinutesToHoursLabel(minutes: number): string {
   const hours = Math.floor(safe / 60);
   const mins = safe % 60;
   return `${hours}h${String(mins).padStart(2, "0")}`;
+}
+
+export function formatSignedMinutesToHoursLabel(minutes: number): string {
+  const rounded = Math.round(minutes);
+  if (rounded < 0) {
+    return `-${formatMinutesToHoursLabel(Math.abs(rounded))}`;
+  }
+  return formatMinutesToHoursLabel(rounded);
+}
+
+export function buildAbsenceDescription(params: {
+  isFullDayAbsence: boolean;
+  startTime: string;
+  endTime: string;
+}): string {
+  if (params.isFullDayAbsence) {
+    return "Ausência de trabalho — dia todo.";
+  }
+  return `Ausência de trabalho das ${params.startTime} às ${params.endTime}.`;
 }
 
 export function formatDateBrFromIso(isoDate: string): string {
@@ -615,6 +638,18 @@ export function validateWorkDiaryEntryPayload(
     fieldErrors.startTime = "Informe uma hora de início válida (HH:MM).";
   }
 
+  const rawEntryType =
+    typeof body.entryType === "string" ? body.entryType.trim() : "work";
+  let entryType: WorkDiaryEntryType = "work";
+  if (rawEntryType === "work" || rawEntryType === "absence") {
+    entryType = rawEntryType;
+  } else {
+    fieldErrors.entryType = "Tipo de registro inválido.";
+  }
+
+  const isFullDayAbsence =
+    entryType === "absence" && Boolean(body.isFullDayAbsence);
+
   const rawEnd = typeof body.endTime === "string" ? body.endTime.trim() : "";
   let endTime: string | null = null;
   if (rawEnd.length > 0) {
@@ -630,6 +665,9 @@ export function validateWorkDiaryEntryPayload(
     } else {
       endTime = normalizedEnd;
     }
+  } else if (entryType === "absence") {
+    fieldErrors.endTime =
+      "Informe a hora de fim para registrar uma ausência de trabalho.";
   }
 
   const rawOvertimeMode =
@@ -637,7 +675,9 @@ export function validateWorkDiaryEntryPayload(
       ? body.overtimeMode.trim()
       : "auto";
   let overtimeMode: WorkDiaryOvertimeMode = "auto";
-  if (
+  if (entryType === "absence") {
+    overtimeMode = "auto";
+  } else if (
     rawOvertimeMode === "auto" ||
     rawOvertimeMode === "overtime" ||
     rawOvertimeMode === "holiday"
@@ -647,8 +687,20 @@ export function validateWorkDiaryEntryPayload(
     fieldErrors.overtimeMode = "Regime de hora extra inválido.";
   }
 
-  const description =
+  let description =
     typeof body.description === "string" ? body.description.trim() : "";
+  if (
+    entryType === "absence" &&
+    description.length === 0 &&
+    startTime &&
+    endTime
+  ) {
+    description = buildAbsenceDescription({
+      isFullDayAbsence,
+      startTime,
+      endTime,
+    });
+  }
   if (description.length > WORK_DIARY_DESCRIPTION_MAX_LENGTH) {
     fieldErrors.description = `O descritivo deve ter no máximo ${WORK_DIARY_DESCRIPTION_MAX_LENGTH.toLocaleString("pt-BR")} caracteres.`;
   }
@@ -666,6 +718,8 @@ export function validateWorkDiaryEntryPayload(
     workDate,
     startTime: startTime!,
     endTime,
+    entryType,
+    isFullDayAbsence,
     overtimeMode,
     description,
   };
@@ -677,6 +731,7 @@ export function normalizeWorkDiaryFilterParams(raw: {
   professionalId?: string | null;
   workId?: string | null;
   status?: string | null;
+  entryType?: string | null;
   search?: string | null;
 }): {
   fromDate: string;
@@ -684,6 +739,7 @@ export function normalizeWorkDiaryFilterParams(raw: {
   professionalId?: string;
   workId?: string;
   status: WorkDiaryStatusFilter;
+  entryType: WorkDiaryEntryTypeFilter;
   search?: string;
 } {
   const defaultToday = getPeriodRangeForPreset("today");
@@ -715,6 +771,12 @@ export function normalizeWorkDiaryFilterParams(raw: {
       ? statusRaw
       : "all";
 
+  const entryTypeRaw = raw.entryType?.trim() ?? "all";
+  const entryType: WorkDiaryEntryTypeFilter =
+    entryTypeRaw === "work" || entryTypeRaw === "absence"
+      ? entryTypeRaw
+      : "all";
+
   const search = raw.search?.trim() || undefined;
 
   return {
@@ -723,6 +785,7 @@ export function normalizeWorkDiaryFilterParams(raw: {
     professionalId,
     workId,
     status,
+    entryType,
     search,
   };
 }

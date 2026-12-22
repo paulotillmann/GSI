@@ -71,6 +71,8 @@ export async function POST(request: NextRequest) {
       workId:
         typeof rawFilters.workId === "string" ? rawFilters.workId : null,
       status: typeof rawFilters.status === "string" ? rawFilters.status : null,
+      entryType:
+        typeof rawFilters.entryType === "string" ? rawFilters.entryType : null,
       search: typeof rawFilters.search === "string" ? rawFilters.search : null,
     });
 
@@ -105,6 +107,7 @@ export async function POST(request: NextRequest) {
         workId: filters.workId,
         workName: selectedWork?.name ?? null,
         status: filters.status,
+        entryType: filters.entryType,
         search: filters.search,
         includeValues,
       },
@@ -121,8 +124,10 @@ export async function POST(request: NextRequest) {
         workName: selectedWork?.name ?? null,
         totalEntries: data.summary.totalEntries,
         totalNetMinutes: data.summary.totalNetMinutes,
+        totalAbsenceMinutes: data.summary.totalAbsenceMinutes,
         includeValues,
         totalValue: data.summary.totalValue,
+        totalAbsenceValue: data.summary.totalAbsenceValue,
       });
 
     const adminClient = getServerAdminClient();
