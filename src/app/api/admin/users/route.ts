@@ -7,6 +7,7 @@ import { AppError, toSafeErrorResponse } from "@/lib/errors/app-error";
 import {
   hasAnyVisibleModule,
   sanitizePermissionsDraft,
+  validateAdminPasswordResetInput,
   validateUserProfileInput,
 } from "@/lib/auth/admin-service";
 import { GSI_MODULES, type ModuleKey, type UserRole } from "@/lib/auth/guards";
@@ -158,7 +159,15 @@ export async function POST(request: NextRequest) {
         body,
       );
       if (edgeRes) {
-        return NextResponse.json(edgeRes.data, { status: edgeRes.status });
+        const isUnknownEdgeAction =
+          action === "update_password" &&
+          edgeRes.status === 400 &&
+          String(edgeRes.data?.error ?? "")
+            .toLowerCase()
+            .includes("desconhecida");
+        if (!isUnknownEdgeAction) {
+          return NextResponse.json(edgeRes.data, { status: edgeRes.status });
+        }
       }
     }
 
@@ -481,6 +490,53 @@ export async function POST(request: NextRequest) {
         entity_type: "profile",
         entity_id: targetUserId,
         metadata_sanitized: { email: target.email, name: target.name },
+      });
+
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "update_password") {
+      const targetUserId = String(body.userId ?? "").trim();
+      if (!targetUserId) {
+        throw new AppError("VALIDATION_ERROR", "Usuário inválido.");
+      }
+
+      const newPassword = validateAdminPasswordResetInput({
+        password: typeof body.password === "string" ? body.password : "",
+        confirmPassword:
+          typeof body.confirmPassword === "string" ? body.confirmPassword : "",
+      });
+
+      const { data: target } = await adminClient
+        .from("profiles")
+        .select("user_id, email")
+        .eq("organization_id", ctx.organizationId)
+        .eq("user_id", targetUserId)
+        .single();
+
+      if (!target) {
+        throw new AppError("NOT_FOUND", "Usuário não encontrado.");
+      }
+
+      const { error: authErr } = await adminClient.auth.admin.updateUserById(
+        targetUserId,
+        { password: newPassword },
+      );
+
+      if (authErr) {
+        throw new AppError(
+          "EXTERNAL_INTEGRATION_ERROR",
+          "Não foi possível alterar a senha do usuário no Auth.",
+        );
+      }
+
+      await adminClient.from("audit_events").insert({
+        organization_id: ctx.organizationId,
+        actor_id: ctx.userId,
+        action: "user.password_changed",
+        entity_type: "profile",
+        entity_id: targetUserId,
+        metadata_sanitized: { email: target.email },
       });
 
       return NextResponse.json({ ok: true });

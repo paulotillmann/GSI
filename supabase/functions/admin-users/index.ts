@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { handleDeletePending } from "./action-delete-pending.ts";
 import { handleList } from "./action-list.ts";
+import { handleUpdatePassword } from "./action-password.ts";
 import { handleToggleStatus } from "./action-status.ts";
 import { handleUpdatePermissions } from "./action-update.ts";
 import { authorizeAdmin } from "./auth.ts";
@@ -23,6 +24,7 @@ Deno.serve(async (req: Request) => {
     if (action === "update_permissions") return await handleUpdatePermissions(authResult.ctx, payload);
     if (action === "toggle_status") return await handleToggleStatus(authResult.ctx, payload);
     if (action === "delete_pending") return await handleDeletePending(authResult.ctx, payload);
+    if (action === "update_password") return await handleUpdatePassword(authResult.ctx, payload);
     return jsonResponse({ ok: false, error: "Ação administrativa desconhecida." }, 400);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Erro ao processar solicitação.";

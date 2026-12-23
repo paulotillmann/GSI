@@ -115,6 +115,15 @@ export function UsersManagementClient({
   // Modal de confirmação para exclusão de cadastro pendente
   const [rejectTarget, setRejectTarget] = useState<UserRowItem | null>(null);
 
+  // Modal de alteração de senha do usuário
+  const [passwordTarget, setPasswordTarget] = useState<UserRowItem | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSubmitting, setPasswordSubmitting] = useState(false);
+
   function notify(text: string, warn = false) {
     setToast({ text, warn });
     setTimeout(() => {
@@ -182,6 +191,80 @@ export function UsersManagementClient({
       );
     });
   }, [users, search, statusFilter]);
+
+  function openPasswordModal(user: UserRowItem) {
+    setPasswordTarget(user);
+    setNewPassword("");
+    setConfirmNewPassword("");
+    setShowNewPassword(false);
+    setShowConfirmPassword(false);
+    setPasswordError(null);
+  }
+
+  function closePasswordModal() {
+    if (passwordSubmitting) return;
+    setPasswordTarget(null);
+    setNewPassword("");
+    setConfirmNewPassword("");
+    setShowNewPassword(false);
+    setShowConfirmPassword(false);
+    setPasswordError(null);
+  }
+
+  async function handlePasswordSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!passwordTarget) return;
+    setPasswordError(null);
+
+    if (newPassword.length < 8) {
+      setPasswordError("A nova senha deve ter pelo menos 8 caracteres.");
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setPasswordError("As senhas informadas não coincidem.");
+      return;
+    }
+
+    const target = passwordTarget;
+    setPasswordSubmitting(true);
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_password",
+          userId: target.user_id,
+          password: newPassword,
+          confirmPassword: confirmNewPassword,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string | { message?: string };
+      };
+      if (!res.ok || !data.ok) {
+        const msg =
+          typeof data.error === "string"
+            ? data.error
+            : data.error?.message ?? "Não foi possível alterar a senha.";
+        setPasswordError(msg);
+        notify(msg, true);
+        return;
+      }
+
+      setPasswordTarget(null);
+      setNewPassword("");
+      setConfirmNewPassword("");
+      setShowNewPassword(false);
+      setShowConfirmPassword(false);
+      await refreshUsers();
+      notify(`Senha de ${target.name} alterada com sucesso.`);
+    } catch {
+      setPasswordError("Erro de comunicação ao alterar a senha.");
+    } finally {
+      setPasswordSubmitting(false);
+    }
+  }
 
   function openEditModal(user: UserRowItem, mode: "edit" | "approve" = "edit") {
     setModalMode(mode);
@@ -526,6 +609,15 @@ export function UsersManagementClient({
                           <button
                             type="button"
                             className="btn btn--sm"
+                            onClick={() => openPasswordModal(user)}
+                            disabled={busyId === user.user_id}
+                          >
+                            Alterar senha
+                          </button>
+
+                          <button
+                            type="button"
+                            className="btn btn--sm"
                             onClick={() => openEditModal(user, "edit")}
                             disabled={busyId === user.user_id}
                           >
@@ -807,6 +899,169 @@ export function UsersManagementClient({
                       : isApprovingNow
                         ? "Aprovar e salvar"
                         : "Salvar alterações"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </>
+      ) : null}
+
+      {passwordTarget ? (
+        <>
+          <div className="scrim" onClick={closePasswordModal} />
+          <div className="modal-wrap">
+            <div
+              className="modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="password-modal-title"
+            >
+              <div className="modal__head">
+                <div style={{ flex: 1 }}>
+                  <h2 id="password-modal-title">Alterar senha do usuário</h2>
+                  <p>
+                    Defina uma nova senha para <b>{passwordTarget.name}</b> (
+                    {passwordTarget.email}). Não é necessário informar a senha
+                    anterior.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="ibtn ibtn--sm ibtn--flat"
+                  aria-label="Fechar"
+                  onClick={closePasswordModal}
+                  disabled={passwordSubmitting}
+                >
+                  ✕
+                </button>
+              </div>
+
+              <form onSubmit={handlePasswordSubmit} noValidate>
+                <div className="modal__body">
+                  {passwordError ? (
+                    <div
+                      role="alert"
+                      className="card--well"
+                      style={{
+                        padding: "10px 12px",
+                        borderRadius: "11px",
+                        color: "var(--bad)",
+                        fontSize: "var(--fs-sm)",
+                        fontWeight: 600,
+                      }}
+                    >
+                      {passwordError}
+                    </div>
+                  ) : null}
+
+                  <label className="field">
+                    <span>Nova senha</span>
+                    <div className="inwrap inwrap--end">
+                      <input
+                        className="input"
+                        type={showNewPassword ? "text" : "password"}
+                        value={newPassword}
+                        onChange={(e) => {
+                          setNewPassword(e.target.value);
+                          if (passwordError) setPasswordError(null);
+                        }}
+                        placeholder="Mínimo de 8 caracteres"
+                        autoComplete="new-password"
+                        minLength={8}
+                        disabled={passwordSubmitting}
+                        autoFocus
+                        required
+                      />
+                      <button
+                        type="button"
+                        className="inwrap__toggle"
+                        aria-label={
+                          showNewPassword ? "Ocultar senha" : "Mostrar senha"
+                        }
+                        aria-pressed={showNewPassword}
+                        onClick={() => setShowNewPassword((v) => !v)}
+                        disabled={passwordSubmitting}
+                      >
+                        {showNewPassword ? (
+                          <svg className="ico ico--sm" viewBox="0 0 24 24">
+                            <path d="M3 3l18 18" />
+                            <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+                            <path d="M9.9 5.1A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-4.1 5" />
+                            <path d="M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6" />
+                          </svg>
+                        ) : (
+                          <svg className="ico ico--sm" viewBox="0 0 24 24">
+                            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                            <circle cx="12" cy="12" r="3" />
+                          </svg>
+                        )}
+                      </button>
+                    </div>
+                  </label>
+
+                  <label className="field">
+                    <span>Confirmar nova senha</span>
+                    <div className="inwrap inwrap--end">
+                      <input
+                        className="input"
+                        type={showConfirmPassword ? "text" : "password"}
+                        value={confirmNewPassword}
+                        onChange={(e) => {
+                          setConfirmNewPassword(e.target.value);
+                          if (passwordError) setPasswordError(null);
+                        }}
+                        placeholder="Repita a nova senha"
+                        autoComplete="new-password"
+                        minLength={8}
+                        disabled={passwordSubmitting}
+                        required
+                      />
+                      <button
+                        type="button"
+                        className="inwrap__toggle"
+                        aria-label={
+                          showConfirmPassword
+                            ? "Ocultar confirmação de senha"
+                            : "Mostrar confirmação de senha"
+                        }
+                        aria-pressed={showConfirmPassword}
+                        onClick={() => setShowConfirmPassword((v) => !v)}
+                        disabled={passwordSubmitting}
+                      >
+                        {showConfirmPassword ? (
+                          <svg className="ico ico--sm" viewBox="0 0 24 24">
+                            <path d="M3 3l18 18" />
+                            <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+                            <path d="M9.9 5.1A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-4.1 5" />
+                            <path d="M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6" />
+                          </svg>
+                        ) : (
+                          <svg className="ico ico--sm" viewBox="0 0 24 24">
+                            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                            <circle cx="12" cy="12" r="3" />
+                          </svg>
+                        )}
+                      </button>
+                    </div>
+                  </label>
+                </div>
+
+                <div className="modal__foot">
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={closePasswordModal}
+                    disabled={passwordSubmitting}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn--primary"
+                    disabled={passwordSubmitting}
+                  >
+                    {passwordSubmitting ? "Salvando..." : "Salvar nova senha"}
                   </button>
                 </div>
               </form>

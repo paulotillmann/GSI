@@ -170,3 +170,25 @@ export function validateRegistrationInput(input: {
     password,
   };
 }
+
+export function validateAdminPasswordResetInput(input: {
+  password: string;
+  confirmPassword: string;
+}): string {
+  const password = input.password ?? "";
+  if (password.length < 8) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "A nova senha deve ter pelo menos 8 caracteres.",
+    );
+  }
+
+  if (password !== input.confirmPassword) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "As senhas informadas não coincidem.",
+    );
+  }
+
+  return password;
+}

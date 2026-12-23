@@ -4,6 +4,7 @@ import {
   createZeroPermissionsDraft,
   hasAnyVisibleModule,
   sanitizePermissionsDraft,
+  validateAdminPasswordResetInput,
   validateRegistrationInput,
   validateUserProfileInput,
 } from "@/lib/auth/admin-service";
@@ -142,6 +143,29 @@ describe("SPEC-01 — Regras de autocadastro, aprovação, perfis e permissões"
         phone: "(34) 99999-1234",
         password: "SenhaForte123",
         confirmPassword: "OutraSenha123",
+      }),
+    ).toThrow(AppError);
+  });
+
+  it("valida alteração administrativa de senha sem exigir senha anterior", () => {
+    expect(
+      validateAdminPasswordResetInput({
+        password: "NovaSenha123",
+        confirmPassword: "NovaSenha123",
+      }),
+    ).toBe("NovaSenha123");
+
+    expect(() =>
+      validateAdminPasswordResetInput({
+        password: "curta",
+        confirmPassword: "curta",
+      }),
+    ).toThrow(AppError);
+
+    expect(() =>
+      validateAdminPasswordResetInput({
+        password: "NovaSenha123",
+        confirmPassword: "Diferente123",
       }),
     ).toThrow(AppError);
   });
