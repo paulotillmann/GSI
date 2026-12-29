@@ -159,16 +159,16 @@ export function getMobileTabItems(
   const authorized = getAuthorizedNavItems(ctx);
   const preferredOrder: ModuleKey[] = [
     "dashboard",
-    "agenda",
+    "tarefas",
     "crm",
     "orcamentos",
     "financeiro",
+    "agenda",
     "lembretes",
     "diario_trabalho",
     "estoque",
     "catalogo",
     "notas",
-    "tarefas",
     "configuracoes",
   ];
   const prioritized: NavModuleItem[] = [];

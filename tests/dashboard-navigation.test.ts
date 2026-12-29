@@ -88,9 +88,18 @@ describe("SPEC-02 Navegação e permissões", () => {
     expect(keys).not.toContain("configuracoes");
   });
 
-  it("gera até 4 atalhos na tabbar mobile respeitando permissões", () => {
+  it("gera até 4 atalhos na tabbar mobile priorizando Bloco de Tarefas no lugar de Agenda e respeitando permissões", () => {
+    const adminTabs = getMobileTabItems(buildContext("administrador"));
+    expect(adminTabs.map((item) => item.moduleKey)).toEqual([
+      "dashboard",
+      "tarefas",
+      "crm",
+      "orcamentos",
+    ]);
+
     const userCtx = buildContext("usuario", {
       dashboard: true,
+      tarefas: true,
       agenda: true,
       crm: false,
       orcamentos: true,
@@ -100,9 +109,9 @@ describe("SPEC-02 Navegação e permissões", () => {
     const tabs = getMobileTabItems(userCtx);
     expect(tabs.map((item) => item.moduleKey)).toEqual([
       "dashboard",
-      "agenda",
+      "tarefas",
       "orcamentos",
-      "lembretes",
+      "agenda",
     ]);
   });
 

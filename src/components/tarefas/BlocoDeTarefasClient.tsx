@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
 import { EmptyState } from "@/components/ds/StatusStates";
 import type {
   TaskDispatchResult,
@@ -74,8 +75,17 @@ export function BlocoDeTarefasClient({
   const [modalMode, setModalMode] = useState<"create" | "edit">("create");
   const [editingTask, setEditingTask] = useState<TaskItemView | null>(null);
 
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<TaskItemView | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const [menuState, setMenuState] = useState<{
+    taskId: string;
+    top: number;
+    right: number;
+    openUp: boolean;
+  } | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const [toast, setToast] = useState<{
     text: string;
@@ -226,7 +236,7 @@ export function BlocoDeTarefasClient({
         return;
       }
       setAllItems((prev) => prev.filter((item) => item.id !== taskId));
-      setConfirmDeleteId(null);
+      setDeleteTarget(null);
       notify("Tarefa excluída.");
     } catch {
       notify("Erro de rede ao excluir a tarefa.", "bad");
@@ -234,6 +244,78 @@ export function BlocoDeTarefasClient({
       setDeletingId(null);
     }
   }
+
+  const closeMenu = useCallback(() => {
+    setMenuState(null);
+    menuTriggerRef.current = null;
+  }, []);
+
+  function handleOpenMenu(
+    event: MouseEvent<HTMLButtonElement>,
+    taskId: string,
+  ) {
+    if (menuState?.taskId === taskId) {
+      closeMenu();
+      return;
+    }
+    const trigger = event.currentTarget;
+    menuTriggerRef.current = trigger;
+    const rect = trigger.getBoundingClientRect();
+    const estimatedHeight = (canEdit ? 3 : 0) * 42 + (canDelete ? 48 : 0) + 16;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const openUp = spaceBelow < estimatedHeight + 12 && rect.top > spaceBelow;
+    const right = Math.max(12, window.innerWidth - rect.right);
+    const top = openUp
+      ? Math.max(12, rect.top - 6)
+      : Math.min(window.innerHeight - 12, rect.bottom + 6);
+
+    setMenuState({ taskId, top, right, openUp });
+  }
+
+  useEffect(() => {
+    if (!menuState) return;
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (menuRef.current?.contains(target)) return;
+      if (menuTriggerRef.current?.contains(target)) return;
+      closeMenu();
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        closeMenu();
+      }
+    }
+    function onViewportChange() {
+      closeMenu();
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", onViewportChange);
+    window.addEventListener("scroll", onViewportChange, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("resize", onViewportChange);
+      window.removeEventListener("scroll", onViewportChange, true);
+    };
+  }, [menuState, closeMenu]);
+
+  useEffect(() => {
+    if (!deleteTarget) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && !deletingId) {
+        setDeleteTarget(null);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [deleteTarget, deletingId]);
+
+  const activeMenuTask = useMemo(() => {
+    if (!menuState) return null;
+    return allItems.find((item) => item.id === menuState.taskId) ?? null;
+  }, [menuState, allItems]);
 
   async function handleDispatchNow() {
     if (!canEdit || dispatching) return;
@@ -452,19 +534,19 @@ export function BlocoDeTarefasClient({
             }
           />
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap task-table-wrap">
             <table className="table task-table">
               <thead>
                 <tr>
-                  <th>Tarefa</th>
-                  <th className="c" style={{ width: 120 }}>
+                  <th className="task-col-text">Tarefa</th>
+                  <th className="c task-col-flag" style={{ width: 120 }}>
                     Concluída
                   </th>
-                  <th className="c" style={{ width: 120 }}>
+                  <th className="c task-col-flag" style={{ width: 120 }}>
                     Enviada
                   </th>
-                  <th className="r" style={{ width: 170 }}>
-                    Ações
+                  <th className="r task-col-actions" style={{ width: 170 }}>
+                    <span className="task-actions-th-label">Ações</span>
                   </th>
                 </tr>
               </thead>
@@ -477,17 +559,30 @@ export function BlocoDeTarefasClient({
                   const togglingSent = Boolean(
                     togglingMap[`${task.id}:isSent`],
                   );
-                  const confirmingDelete = confirmDeleteId === task.id;
+                  const menuOpen = menuState?.taskId === task.id;
 
                   return (
                     <tr
                       key={task.id}
                       className={done ? "task-row--done" : undefined}
                     >
-                      <td>
+                      <td className="task-col-text">
                         <div className="task-text">{task.description}</div>
+                        {task.isCompleted || task.isSent ? (
+                          <div
+                            className="task-mobile-badges"
+                            aria-label="Status da tarefa"
+                          >
+                            {task.isCompleted ? (
+                              <span className="pill pill--good">Concluída</span>
+                            ) : null}
+                            {task.isSent ? (
+                              <span className="pill pill--info">Enviada</span>
+                            ) : null}
+                          </div>
+                        ) : null}
                       </td>
-                      <td className="c">
+                      <td className="c task-col-flag">
                         <CheckIconButton
                           checked={task.isCompleted}
                           label={
@@ -502,7 +597,7 @@ export function BlocoDeTarefasClient({
                           }
                         />
                       </td>
-                      <td className="c">
+                      <td className="c task-col-flag">
                         <CheckIconButton
                           checked={task.isSent}
                           label={
@@ -515,61 +610,46 @@ export function BlocoDeTarefasClient({
                           onClick={() => void handleToggleFlag(task, "isSent")}
                         />
                       </td>
-                      <td className="r">
-                        <div
-                          style={{
-                            display: "inline-flex",
-                            gap: 6,
-                            alignItems: "center",
-                            justifyContent: "flex-end",
-                            flexWrap: "wrap",
-                          }}
-                        >
-                          {confirmingDelete ? (
-                            <>
-                              <button
-                                type="button"
-                                className="btn btn--danger btn--sm"
-                                disabled={deletingId === task.id}
-                                onClick={() => void handleDelete(task.id)}
-                              >
-                                {deletingId === task.id
-                                  ? "Excluindo..."
-                                  : "Confirmar"}
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn--ghost btn--sm"
-                                disabled={deletingId === task.id}
-                                onClick={() => setConfirmDeleteId(null)}
-                              >
-                                Cancelar
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              {canEdit ? (
-                                <button
-                                  type="button"
-                                  className="btn btn--ghost btn--sm"
-                                  onClick={() => openEditModal(task)}
-                                >
-                                  Editar
-                                </button>
-                              ) : null}
-                              {canDelete ? (
-                                <button
-                                  type="button"
-                                  className="btn btn--ghost btn--sm"
-                                  style={{ color: "var(--bad)" }}
-                                  onClick={() => setConfirmDeleteId(task.id)}
-                                >
-                                  Excluir
-                                </button>
-                              ) : null}
-                            </>
-                          )}
+                      <td className="r task-col-actions">
+                        <div className="task-desktop-actions">
+                          {canEdit ? (
+                            <button
+                              type="button"
+                              className="btn btn--ghost btn--sm"
+                              onClick={() => openEditModal(task)}
+                            >
+                              Editar
+                            </button>
+                          ) : null}
+                          {canDelete ? (
+                            <button
+                              type="button"
+                              className="btn btn--ghost btn--sm"
+                              style={{ color: "var(--bad)" }}
+                              onClick={() => setDeleteTarget(task)}
+                            >
+                              Excluir
+                            </button>
+                          ) : null}
                         </div>
+                        {canEdit || canDelete ? (
+                          <div className="task-mobile-actions">
+                            <button
+                              type="button"
+                              className="ibtn ibtn--sm ibtn--flat task-menu-trigger"
+                              aria-label="Abrir ações da tarefa"
+                              aria-haspopup="menu"
+                              aria-expanded={menuOpen}
+                              onClick={(e) => handleOpenMenu(e, task.id)}
+                            >
+                              <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <circle cx="12" cy="5" r="1.9" />
+                                <circle cx="12" cy="12" r="1.9" />
+                                <circle cx="12" cy="19" r="1.9" />
+                              </svg>
+                            </button>
+                          </div>
+                        ) : null}
                       </td>
                     </tr>
                   );
@@ -597,6 +677,180 @@ export function BlocoDeTarefasClient({
         }}
         onSaved={handleSaved}
       />
+
+      {menuState && activeMenuTask && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              ref={menuRef}
+              className="task-action-menu"
+              role="menu"
+              aria-label="Ações da tarefa"
+              style={{
+                top: menuState.top,
+                right: menuState.right,
+                transform: menuState.openUp ? "translateY(-100%)" : undefined,
+              }}
+            >
+              {canEdit ? (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="task-action-menu__item"
+                    disabled={Boolean(
+                      togglingMap[`${activeMenuTask.id}:isCompleted`],
+                    )}
+                    onClick={() => {
+                      const task = activeMenuTask;
+                      closeMenu();
+                      void handleToggleFlag(task, "isCompleted");
+                    }}
+                  >
+                    <svg className="ico" viewBox="0 0 24 24" aria-hidden="true">
+                      <rect x="4" y="4" width="16" height="16" rx="4" />
+                      {activeMenuTask.isCompleted ? (
+                        <path d="m8.5 12.2 2.4 2.4 4.6-4.8" />
+                      ) : null}
+                    </svg>
+                    <span>
+                      {activeMenuTask.isCompleted
+                        ? "Desmarcar concluída"
+                        : "Marcar como concluída"}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="task-action-menu__item"
+                    disabled={Boolean(
+                      togglingMap[`${activeMenuTask.id}:isSent`],
+                    )}
+                    onClick={() => {
+                      const task = activeMenuTask;
+                      closeMenu();
+                      void handleToggleFlag(task, "isSent");
+                    }}
+                  >
+                    <svg className="ico" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M22 2 11 13" />
+                      <path d="M22 2 15 22l-4-9-9-4 20-7Z" />
+                    </svg>
+                    <span>
+                      {activeMenuTask.isSent
+                        ? "Desmarcar enviada"
+                        : "Marcar como enviada"}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="task-action-menu__item"
+                    onClick={() => {
+                      const task = activeMenuTask;
+                      closeMenu();
+                      openEditModal(task);
+                    }}
+                  >
+                    <svg className="ico" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z" />
+                      <path d="m13.5 6.5 4 4" />
+                    </svg>
+                    <span>Editar</span>
+                  </button>
+                </>
+              ) : null}
+
+              {canEdit && canDelete ? (
+                <div className="task-action-menu__divider" role="separator" />
+              ) : null}
+
+              {canDelete ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="task-action-menu__item task-action-menu__item--danger"
+                  onClick={() => {
+                    const task = activeMenuTask;
+                    closeMenu();
+                    setDeleteTarget(task);
+                  }}
+                >
+                  <svg className="ico" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 7h16" />
+                    <path d="M10 11v6M14 11v6" />
+                    <path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" />
+                    <path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" />
+                  </svg>
+                  <span>Excluir</span>
+                </button>
+              ) : null}
+            </div>,
+            document.body,
+          )
+        : null}
+
+      {deleteTarget ? (
+        <>
+          <div
+            className="scrim"
+            onClick={() => {
+              if (!deletingId) setDeleteTarget(null);
+            }}
+          />
+          <div className="modal-wrap">
+            <div
+              className="modal task-delete-modal"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="task-delete-title"
+              aria-describedby="task-delete-desc"
+            >
+              <div className="modal__head">
+                <div style={{ flex: 1 }}>
+                  <h2 id="task-delete-title">Excluir tarefa</h2>
+                  <p id="task-delete-desc">
+                    Tem certeza que deseja excluir esta tarefa? Essa ação não pode ser desfeita.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="ibtn ibtn--sm ibtn--flat"
+                  aria-label="Fechar modal"
+                  onClick={() => setDeleteTarget(null)}
+                  disabled={Boolean(deletingId)}
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="modal__body">
+                <div className="task-delete-preview">
+                  {deleteTarget.description}
+                </div>
+              </div>
+              <div className="modal__foot">
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  onClick={() => setDeleteTarget(null)}
+                  disabled={Boolean(deletingId)}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  className="btn task-btn-delete"
+                  onClick={() => void handleDelete(deleteTarget.id)}
+                  disabled={deletingId === deleteTarget.id}
+                >
+                  {deletingId === deleteTarget.id ? "Excluindo..." : "Excluir"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      ) : null}
     </>
   );
 }
