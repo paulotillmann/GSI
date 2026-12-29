@@ -56,6 +56,7 @@ const MODULE_LABELS: Record<ModuleKey, string> = {
   catalogo: "Produtos e Serviços",
   orcamentos: "Orçamentos e Pedidos",
   notas: "Bloco de Notas",
+  tarefas: "Bloco de Tarefas",
   lembretes: "Lembretes",
   diario_trabalho: "Diário de Trabalho",
   financeiro: "Financeiro",

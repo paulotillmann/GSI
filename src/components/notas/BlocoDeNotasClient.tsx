@@ -616,18 +616,15 @@ export function BlocoDeNotasClient({
 
   return (
     <>
-      <div className="page-head" style={{ marginTop: 14, marginBottom: 18 }}>
-        <div>
-          <h1 className="page-head__title">Bloco de Notas</h1>
-          <p className="page-head__sub">
+      <div className="phead">
+        <div className="phead__text">
+          <h1>Bloco de Notas</h1>
+          <p>
             Registre notas operacionais vinculadas a clientes por texto ou áudio
             com título, transcrição integral e resumo revisável.
           </p>
         </div>
-        <div
-          className="page-head__actions"
-          style={{ display: "flex", gap: 8, flexWrap: "wrap" }}
-        >
+        <div className="phead__actions">
           <span className="pill pill--plain">
             {data.counts.total} nota(s)
           </span>

@@ -62,6 +62,13 @@ export function ModuleIcon({
           <path d="M15 4v4h4M9 11h6M9 15h4" />
         </svg>
       );
+    case "tarefas":
+      return (
+        <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4" y="4" width="16" height="16" rx="3" />
+          <path d="m8 12 2.5 2.5L16 9" />
+        </svg>
+      );
     case "lembretes":
       return (
         <svg className={className} viewBox="0 0 24 24" aria-hidden="true">

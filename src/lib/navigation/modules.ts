@@ -77,6 +77,13 @@ export const GSI_NAV_ITEMS: readonly NavModuleItem[] = [
     group: "assistente",
   },
   {
+    moduleKey: "tarefas",
+    label: "Bloco de Tarefas",
+    shortLabel: "Tarefas",
+    href: "/bloco-de-tarefas",
+    group: "assistente",
+  },
+  {
     moduleKey: "agenda",
     label: "Agenda",
     shortLabel: "Agenda",
@@ -161,6 +168,7 @@ export function getMobileTabItems(
     "estoque",
     "catalogo",
     "notas",
+    "tarefas",
     "configuracoes",
   ];
   const prioritized: NavModuleItem[] = [];

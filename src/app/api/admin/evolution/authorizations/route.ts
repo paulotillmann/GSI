@@ -27,31 +27,41 @@ export async function GET() {
     const ctx = await requireAdminSession();
     const supabase = await createSupabaseServerClient();
 
-    const [{ data: authRows, error: authErr }, { data: members, error: memErr }, { data: allProfiles }, { data: finPerms }] =
-      await Promise.all([
-        supabase
-          .from("whatsapp_agent_authorizations")
-          .select(
-            "id, user_id, phone_e164, label, is_active, receives_financial_alerts, verified_at, updated_at",
-          )
-          .eq("organization_id", ctx.organizationId)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("profiles")
-          .select("user_id, name, email, phone, role, status")
-          .eq("organization_id", ctx.organizationId)
-          .eq("status", "active")
-          .order("name", { ascending: true }),
-        supabase
-          .from("profiles")
-          .select("user_id, name, email, role, status")
-          .eq("organization_id", ctx.organizationId),
-        supabase
-          .from("module_permissions")
-          .select("user_id, can_view")
-          .eq("organization_id", ctx.organizationId)
-          .eq("module_key", "financeiro"),
-      ]);
+    const [
+      { data: authRows, error: authErr },
+      { data: members, error: memErr },
+      { data: allProfiles },
+      { data: finPerms },
+      { data: taskPerms },
+    ] = await Promise.all([
+      supabase
+        .from("whatsapp_agent_authorizations")
+        .select(
+          "id, user_id, phone_e164, label, is_active, receives_financial_alerts, receives_task_alerts, verified_at, updated_at",
+        )
+        .eq("organization_id", ctx.organizationId)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("profiles")
+        .select("user_id, name, email, phone, role, status")
+        .eq("organization_id", ctx.organizationId)
+        .eq("status", "active")
+        .order("name", { ascending: true }),
+      supabase
+        .from("profiles")
+        .select("user_id, name, email, role, status")
+        .eq("organization_id", ctx.organizationId),
+      supabase
+        .from("module_permissions")
+        .select("user_id, can_view")
+        .eq("organization_id", ctx.organizationId)
+        .eq("module_key", "financeiro"),
+      supabase
+        .from("module_permissions")
+        .select("user_id, can_view")
+        .eq("organization_id", ctx.organizationId)
+        .eq("module_key", "tarefas"),
+    ]);
 
     if (authErr || memErr) {
       throw new AppError(
@@ -65,6 +75,9 @@ export async function GET() {
     );
     const finViewSet = new Set(
       (finPerms ?? []).filter((p) => p.can_view).map((p) => p.user_id),
+    );
+    const taskViewSet = new Set(
+      (taskPerms ?? []).filter((p) => p.can_view).map((p) => p.user_id),
     );
 
     const authorizations: WhatsappAuthorizationView[] = (authRows ?? []).map(
@@ -80,9 +93,12 @@ export async function GET() {
           label: row.label,
           isActive: row.is_active,
           receivesFinancialAlerts: row.receives_financial_alerts,
+          receivesTaskAlerts: row.receives_task_alerts,
           userStatus: prof?.status ?? "disabled",
           hasFinanceiroView:
             prof?.role === "administrador" || finViewSet.has(row.user_id),
+          hasTarefasView:
+            prof?.role === "administrador" || taskViewSet.has(row.user_id),
           verifiedAt: row.verified_at,
           updatedAt: row.updated_at,
         };
@@ -113,6 +129,7 @@ export async function POST(request: NextRequest) {
       phone?: string;
       label?: string;
       receivesFinancialAlerts?: boolean;
+      receivesTaskAlerts?: boolean;
     };
 
     const userId = String(body.userId ?? "").trim();
@@ -122,6 +139,10 @@ export async function POST(request: NextRequest) {
       body.receivesFinancialAlerts === undefined
         ? true
         : Boolean(body.receivesFinancialAlerts);
+    const receivesTaskAlerts =
+      body.receivesTaskAlerts === undefined
+        ? false
+        : Boolean(body.receivesTaskAlerts);
 
     if (!userId) {
       throw new AppError("VALIDATION_ERROR", "Selecione o usuário responsável.");
@@ -134,22 +155,30 @@ export async function POST(request: NextRequest) {
     }
 
     const supabase = await createSupabaseServerClient();
-    const [{ data: profile }, { data: finPerm }] = await Promise.all([
-      supabase
-        .from("profiles")
-        .select("user_id, name, email, role, status")
-        .eq("user_id", userId)
-        .eq("organization_id", ctx.organizationId)
-        .eq("status", "active")
-        .maybeSingle(),
-      supabase
-        .from("module_permissions")
-        .select("can_view")
-        .eq("organization_id", ctx.organizationId)
-        .eq("user_id", userId)
-        .eq("module_key", "financeiro")
-        .maybeSingle(),
-    ]);
+    const [{ data: profile }, { data: finPerm }, { data: taskPerm }] =
+      await Promise.all([
+        supabase
+          .from("profiles")
+          .select("user_id, name, email, role, status")
+          .eq("user_id", userId)
+          .eq("organization_id", ctx.organizationId)
+          .eq("status", "active")
+          .maybeSingle(),
+        supabase
+          .from("module_permissions")
+          .select("can_view")
+          .eq("organization_id", ctx.organizationId)
+          .eq("user_id", userId)
+          .eq("module_key", "financeiro")
+          .maybeSingle(),
+        supabase
+          .from("module_permissions")
+          .select("can_view")
+          .eq("organization_id", ctx.organizationId)
+          .eq("user_id", userId)
+          .eq("module_key", "tarefas")
+          .maybeSingle(),
+      ]);
 
     if (!profile) {
       throw new AppError(
@@ -169,6 +198,7 @@ export async function POST(request: NextRequest) {
           label: label || profile.name,
           is_active: true,
           receives_financial_alerts: receivesFinancialAlerts,
+          receives_task_alerts: receivesTaskAlerts,
           verified_at: nowIso,
           created_by: ctx.userId,
           updated_by: ctx.userId,
@@ -176,7 +206,7 @@ export async function POST(request: NextRequest) {
         { onConflict: "organization_id,phone_e164" },
       )
       .select(
-        "id, user_id, phone_e164, label, is_active, receives_financial_alerts, verified_at, updated_at",
+        "id, user_id, phone_e164, label, is_active, receives_financial_alerts, receives_task_alerts, verified_at, updated_at",
       )
       .single();
 
@@ -198,6 +228,7 @@ export async function POST(request: NextRequest) {
         phone_masked: maskWhatsappPhone(saved.phone_e164),
         is_active: saved.is_active,
         receives_financial_alerts: saved.receives_financial_alerts,
+        receives_task_alerts: saved.receives_task_alerts,
       },
     });
 
@@ -211,9 +242,12 @@ export async function POST(request: NextRequest) {
       label: saved.label,
       isActive: saved.is_active,
       receivesFinancialAlerts: saved.receives_financial_alerts,
+      receivesTaskAlerts: saved.receives_task_alerts,
       userStatus: profile.status,
       hasFinanceiroView:
         profile.role === "administrador" || Boolean(finPerm?.can_view),
+      hasTarefasView:
+        profile.role === "administrador" || Boolean(taskPerm?.can_view),
       verifiedAt: saved.verified_at,
       updatedAt: saved.updated_at,
     };
@@ -232,6 +266,7 @@ export async function PATCH(request: NextRequest) {
       id?: string;
       isActive?: boolean;
       receivesFinancialAlerts?: boolean;
+      receivesTaskAlerts?: boolean;
     };
 
     const id = String(body.id ?? "").trim();
@@ -240,7 +275,8 @@ export async function PATCH(request: NextRequest) {
     }
     if (
       body.isActive === undefined &&
-      body.receivesFinancialAlerts === undefined
+      body.receivesFinancialAlerts === undefined &&
+      body.receivesTaskAlerts === undefined
     ) {
       throw new AppError(
         "VALIDATION_ERROR",
@@ -251,6 +287,7 @@ export async function PATCH(request: NextRequest) {
     const patch: {
       is_active?: boolean;
       receives_financial_alerts?: boolean;
+      receives_task_alerts?: boolean;
       updated_by: string;
     } = {
       updated_by: ctx.userId,
@@ -259,6 +296,9 @@ export async function PATCH(request: NextRequest) {
     if (body.receivesFinancialAlerts !== undefined) {
       patch.receives_financial_alerts = Boolean(body.receivesFinancialAlerts);
     }
+    if (body.receivesTaskAlerts !== undefined) {
+      patch.receives_task_alerts = Boolean(body.receivesTaskAlerts);
+    }
 
     const supabase = await createSupabaseServerClient();
     const { data: updated, error } = await supabase
@@ -266,7 +306,7 @@ export async function PATCH(request: NextRequest) {
       .update(patch)
       .eq("id", id)
       .eq("organization_id", ctx.organizationId)
-      .select("id, is_active, receives_financial_alerts")
+      .select("id, is_active, receives_financial_alerts, receives_task_alerts")
       .maybeSingle();
 
     if (error || !updated) {
@@ -285,6 +325,7 @@ export async function PATCH(request: NextRequest) {
       metadata_sanitized: {
         is_active: updated.is_active,
         receives_financial_alerts: updated.receives_financial_alerts,
+        receives_task_alerts: updated.receives_task_alerts,
       },
     });
 

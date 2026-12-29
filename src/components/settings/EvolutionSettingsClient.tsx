@@ -94,6 +94,7 @@ export function EvolutionSettingsClient({
   const [authPhone, setAuthPhone] = useState("");
   const [authLabel, setAuthLabel] = useState("");
   const [authFinancialAlerts, setAuthFinancialAlerts] = useState(true);
+  const [authTaskAlerts, setAuthTaskAlerts] = useState(false);
   const [savingAuth, setSavingAuth] = useState(false);
 
   // Aba Logs Técnicos & Fila
@@ -306,6 +307,7 @@ export function EvolutionSettingsClient({
           phone: authPhone,
           label: authLabel,
           receivesFinancialAlerts: authFinancialAlerts,
+          receivesTaskAlerts: authTaskAlerts,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -355,6 +357,26 @@ export function EvolutionSettingsClient({
         text: !item.receivesFinancialAlerts
           ? "Alertas financeiros 07h habilitados para este número."
           : "Alertas financeiros 07h desabilitados para este número.",
+      });
+      await loadAuthorizations();
+    }
+  }
+
+  async function handleToggleTaskAlerts(item: WhatsappAuthorizationView) {
+    const res = await fetch("/api/admin/evolution/authorizations", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: item.id,
+        receivesTaskAlerts: !item.receivesTaskAlerts,
+      }),
+    });
+    if (res.ok) {
+      setFeedback({
+        kind: "good",
+        text: !item.receivesTaskAlerts
+          ? "Lista de tarefas 08h habilitada para este número."
+          : "Lista de tarefas 08h desabilitada para este número.",
       });
       await loadAuthorizations();
     }
@@ -935,6 +957,24 @@ export function EvolutionSettingsClient({
                 <span>Alertas financeiros 07h</span>
               </label>
 
+              <label
+                className="check"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                  minHeight: 42,
+                  fontSize: "var(--fs-xs)",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={authTaskAlerts}
+                  onChange={(e) => setAuthTaskAlerts(e.target.checked)}
+                />
+                <span>Recebe lista de tarefas (08h)</span>
+              </label>
+
               <div style={{ display: "flex", justifyContent: "flex-end" }}>
                 <button
                   type="submit"
@@ -967,6 +1007,7 @@ export function EvolutionSettingsClient({
                       <th>WhatsApp</th>
                       <th>Status</th>
                       <th>Alertas 07h</th>
+                      <th>Tarefas 08h</th>
                       <th className="r">Ações</th>
                     </tr>
                   </thead>
@@ -1023,6 +1064,34 @@ export function EvolutionSettingsClient({
                             </span>
                           </div>
                         </td>
+                        <td>
+                          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                            <span
+                              className={
+                                item.receivesTaskAlerts &&
+                                item.isActive &&
+                                item.userStatus === "active" &&
+                                item.hasTarefasView
+                                  ? "pill pill--good"
+                                  : item.receivesTaskAlerts
+                                    ? "pill pill--warn"
+                                    : "pill pill--plain"
+                              }
+                            >
+                              {!item.receivesTaskAlerts
+                                ? "Desativado"
+                                : item.userStatus !== "active"
+                                  ? item.userStatus === "pending"
+                                    ? "Aguardando aprovação"
+                                    : "Usuário inativo"
+                                  : !item.hasTarefasView
+                                    ? "Sem acesso Tarefas"
+                                    : item.isActive
+                                      ? "Ativo 08h"
+                                      : "Pausado"}
+                            </span>
+                          </div>
+                        </td>
                         <td className="r">
                           <div
                             style={{
@@ -1039,6 +1108,15 @@ export function EvolutionSettingsClient({
                               {item.receivesFinancialAlerts
                                 ? "Desligar 07h"
                                 : "Ligar 07h"}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn--ghost btn--sm"
+                              onClick={() => handleToggleTaskAlerts(item)}
+                            >
+                              {item.receivesTaskAlerts
+                                ? "Desligar Tarefas 08h"
+                                : "Ligar Tarefas 08h"}
                             </button>
                             <button
                               type="button"

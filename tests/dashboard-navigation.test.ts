@@ -53,10 +53,10 @@ function buildContext(
 }
 
 describe("SPEC-02 Navegação e permissões", () => {
-  it("contém os 12 itens oficiais (incluindo Estoque, Diário de Trabalho e Fluxo de Caixa Online) para administrador", () => {
+  it("contém os 13 itens oficiais (incluindo Bloco de Tarefas, Estoque, Diário de Trabalho e Fluxo de Caixa Online) para administrador", () => {
     const adminCtx = buildContext("administrador");
     const items = getAuthorizedNavItems(adminCtx);
-    expect(GSI_NAV_ITEMS).toHaveLength(12);
+    expect(GSI_NAV_ITEMS).toHaveLength(13);
     expect(items.map((item) => item.label)).toEqual([
       "Dashboard",
       "Clientes",
@@ -64,6 +64,7 @@ describe("SPEC-02 Navegação e permissões", () => {
       "Produtos e Serviços",
       "Orçamentos e Pedidos",
       "Bloco de Notas",
+      "Bloco de Tarefas",
       "Agenda",
       "Lembretes",
       "Diário de Trabalho",
@@ -132,6 +133,9 @@ describe("SPEC-02 Navegação e permissões", () => {
     });
     expect(resolveRouteNavigationMeta("/orcamentos-pedidos", adminCtx)).toEqual({
       sectionLabel: "Orçamentos e Pedidos",
+    });
+    expect(resolveRouteNavigationMeta("/bloco-de-tarefas", adminCtx)).toEqual({
+      sectionLabel: "Bloco de Tarefas",
     });
     expect(
       resolveRouteNavigationMeta("/financeiro/fluxo-online", adminCtx),

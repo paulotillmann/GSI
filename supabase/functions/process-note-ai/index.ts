@@ -49,7 +49,7 @@ async function authorizeNoteAiCaller(params: {
     return false;
   }
 
-  // Usuário autenticado com permissão em 'notas' (create/edit) e 'crm' (view)
+  // Usuário autenticado com permissão em ('notas' create/edit + 'crm' view) ou ('tarefas' create/edit)
   const { data: userData } = await params.admin.auth.getUser(bearer);
   const userId = userData?.user?.id;
   if (!userId) {
@@ -79,23 +79,31 @@ async function authorizeNoteAiCaller(params: {
   if (!prof || prof.status !== "active") return false;
   if (prof.role === "administrador") return true;
 
-  const [{ data: notasPerm }, { data: crmPerm }] = await Promise.all([
-    params.admin
-      .from("module_permissions")
-      .select("can_create, can_edit")
-      .eq("user_id", userId)
-      .eq("module_key", "notas")
-      .maybeSingle(),
-    params.admin
-      .from("module_permissions")
-      .select("can_view")
-      .eq("user_id", userId)
-      .eq("module_key", "crm")
-      .maybeSingle(),
-  ]);
+  const [{ data: notasPerm }, { data: crmPerm }, { data: tarefasPerm }] =
+    await Promise.all([
+      params.admin
+        .from("module_permissions")
+        .select("can_create, can_edit")
+        .eq("user_id", userId)
+        .eq("module_key", "notas")
+        .maybeSingle(),
+      params.admin
+        .from("module_permissions")
+        .select("can_view")
+        .eq("user_id", userId)
+        .eq("module_key", "crm")
+        .maybeSingle(),
+      params.admin
+        .from("module_permissions")
+        .select("can_create, can_edit")
+        .eq("user_id", userId)
+        .eq("module_key", "tarefas")
+        .maybeSingle(),
+    ]);
 
   return Boolean(
-    crmPerm?.can_view && (notasPerm?.can_create || notasPerm?.can_edit),
+    (crmPerm?.can_view && (notasPerm?.can_create || notasPerm?.can_edit)) ||
+      (tarefasPerm?.can_create || tarefasPerm?.can_edit),
   );
 }
 

@@ -653,6 +653,7 @@ export interface Database {
           label: string;
           is_active: boolean;
           receives_financial_alerts: boolean;
+          receives_task_alerts: boolean;
           verified_at: string | null;
           created_by: string | null;
           updated_by: string | null;
@@ -667,6 +668,7 @@ export interface Database {
           label?: string;
           is_active?: boolean;
           receives_financial_alerts?: boolean;
+          receives_task_alerts?: boolean;
           verified_at?: string | null;
           created_by?: string | null;
           updated_by?: string | null;
@@ -681,6 +683,7 @@ export interface Database {
           label?: string;
           is_active?: boolean;
           receives_financial_alerts?: boolean;
+          receives_task_alerts?: boolean;
           verified_at?: string | null;
           created_by?: string | null;
           updated_by?: string | null;
@@ -2273,6 +2276,42 @@ export interface Database {
             referencedColumns: ["id", "organization_id"];
           },
         ];
+      };
+      tasks: {
+        Row: {
+          id: string;
+          organization_id: string;
+          description: string;
+          is_completed: boolean;
+          is_sent: boolean;
+          created_by: string | null;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          description: string;
+          is_completed?: boolean;
+          is_sent?: boolean;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          description?: string;
+          is_completed?: boolean;
+          is_sent?: boolean;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
       };
     };
     Views: Record<string, never>;
