@@ -19,6 +19,7 @@ import {
   type DashboardSnapshot,
   type QuoteStatusSlice,
   type ReminderDashboardItem,
+  type TaskDashboardItem,
   type TopbarNotificationItem,
 } from "@/lib/dashboard/types";
 
@@ -81,6 +82,13 @@ export interface DashboardReminderRow {
   clientName?: string | null;
 }
 
+export interface DashboardTaskRow {
+  id: string;
+  description: string;
+  is_completed: boolean;
+  is_sent: boolean;
+}
+
 export interface RealDashboardRawData {
   clients: DashboardClientRow[];
   quotes: DashboardQuoteRow[];
@@ -89,6 +97,7 @@ export interface RealDashboardRawData {
   cashMovements: DashboardCashMovementRow[];
   appointments: DashboardAppointmentRow[];
   reminders: DashboardReminderRow[];
+  tasks?: DashboardTaskRow[];
 }
 
 const MONTH_SHORT_PT = [
@@ -440,6 +449,7 @@ export function buildRealDashboardSnapshot(
   const canViewQuotes = hasModulePermission(ctx, "orcamentos", "view");
   const canViewAgenda = hasModulePermission(ctx, "agenda", "view");
   const canViewReminders = hasModulePermission(ctx, "lembretes", "view");
+  const canViewTasks = hasModulePermission(ctx, "tarefas", "view");
   const canViewFinance = hasModulePermission(ctx, "financeiro", "view");
 
   const kpis: DashboardKpiItem[] = [];
@@ -680,6 +690,42 @@ export function buildRealDashboardSnapshot(
         })
     : [];
 
+  const tasks: TaskDashboardItem[] = canViewTasks
+    ? (raw.tasks ?? [])
+        .filter((t) => !t.is_completed || !t.is_sent)
+        .slice(0, 6)
+        .map((t) => {
+          if (!t.is_completed && !t.is_sent) {
+            return {
+              id: t.id,
+              description: t.description,
+              statusLabel: "Não concluída · Não enviada",
+              badgeLabel: "Pendente",
+              priorityTone: "warn",
+              pillTone: "warn",
+            };
+          }
+          if (t.is_completed && !t.is_sent) {
+            return {
+              id: t.id,
+              description: t.description,
+              statusLabel: "Concluída · Não enviada",
+              badgeLabel: "Concluída",
+              priorityTone: "accent",
+              pillTone: "info",
+            };
+          }
+          return {
+            id: t.id,
+            description: t.description,
+            statusLabel: "Não concluída · Enviada",
+            badgeLabel: "Enviada",
+            priorityTone: "accent",
+            pillTone: "accent",
+          };
+        })
+    : [];
+
   const notifications = buildTopbarNotifications({
     ctx,
     appointments: raw.appointments,
@@ -695,6 +741,7 @@ export function buildRealDashboardSnapshot(
     canViewQuotes,
     canViewAgenda,
     canViewReminders,
+    canViewTasks,
     canViewFinance,
     kpis,
     commercialSeries,
@@ -702,6 +749,7 @@ export function buildRealDashboardSnapshot(
     cashflow,
     appointments,
     reminders,
+    tasks,
     notifications,
   };
 }

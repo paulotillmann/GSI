@@ -3465,6 +3465,20 @@ html.is-rail .main {
   padding: 9px 0;
   border-bottom: 1px solid var(--line);
 }
+.ov-wait__row .cell__text {
+  min-width: 0;
+  flex: 1;
+}
+.ov-wait__row .cell__text b {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+.ov-wait__row .pill {
+  flex-shrink: 0;
+}
 .ov-wait__row:last-child {
   border-bottom: 0;
 }

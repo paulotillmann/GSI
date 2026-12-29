@@ -65,6 +65,15 @@ export interface ReminderDashboardItem {
   sourceLabel: string;
 }
 
+export interface TaskDashboardItem {
+  id: string;
+  description: string;
+  statusLabel: string;
+  badgeLabel: string;
+  priorityTone: "accent" | "warn" | "bad";
+  pillTone: "neutral" | "info" | "accent" | "good" | "warn";
+}
+
 export interface TopbarNotificationItem {
   id: string;
   title: string;
@@ -81,6 +90,7 @@ export interface DashboardSnapshot {
   canViewQuotes: boolean;
   canViewAgenda: boolean;
   canViewReminders: boolean;
+  canViewTasks: boolean;
   canViewFinance: boolean;
   kpis: DashboardKpiItem[];
   commercialSeries: Record<CommercialPeriodKey, CommercialBarPoint[]> | null;
@@ -99,6 +109,7 @@ export interface DashboardSnapshot {
   } | null;
   appointments: AppointmentDashboardItem[];
   reminders: ReminderDashboardItem[];
+  tasks: TaskDashboardItem[];
   notifications: TopbarNotificationItem[];
 }
 

@@ -97,7 +97,7 @@ export default async function HomePage() {
       snapshot={snapshot}
       canViewAgenda={hasModulePermission(ctx, "agenda", "view")}
       canViewQuotes={hasModulePermission(ctx, "orcamentos", "view")}
-      canViewReminders={hasModulePermission(ctx, "lembretes", "view")}
+      canViewTasks={hasModulePermission(ctx, "tarefas", "view")}
       isAdmin={ctx.role === "administrador"}
     />
   );

@@ -21,7 +21,7 @@ interface DashboardClientProps {
   snapshot: DashboardSnapshot;
   canViewAgenda: boolean;
   canViewQuotes: boolean;
-  canViewReminders: boolean;
+  canViewTasks: boolean;
   isAdmin: boolean;
 }
 
@@ -66,7 +66,7 @@ export function DashboardClient({
   snapshot,
   canViewAgenda,
   canViewQuotes,
-  canViewReminders,
+  canViewTasks,
   isAdmin,
 }: DashboardClientProps) {
   const [period, setPeriod] = useState<CommercialPeriodKey>("6m");
@@ -271,7 +271,7 @@ export function DashboardClient({
         </article>
       </section>
 
-      {/* Linha B: Entradas e Saídas + Compromissos + Lembretes */}
+      {/* Linha B: Entradas e Saídas + Tarefas + Compromissos */}
       <section
         className="ov-row ov-row--b"
         aria-label="Fluxo financeiro e agenda operacional"
@@ -334,6 +334,62 @@ export function DashboardClient({
           <div className="chead">
             <div className="chead__text">
               <h2>
+                Tarefas
+                {snapshot.isDemo ? (
+                  <StatusPill tone="warn" plain>
+                    {snapshot.notice}
+                  </StatusPill>
+                ) : null}
+              </h2>
+              <p>Tarefas pendentes de conclusão ou envio</p>
+            </div>
+            {canViewTasks ? (
+              <Link href="/bloco-de-tarefas" className="linkbtn">
+                Ver tarefas
+              </Link>
+            ) : null}
+          </div>
+
+          {!canViewTasks ? (
+            <EmptyState
+              title="Acesso a tarefas restrito"
+              description="Seu perfil não possui permissão para visualizar o Bloco de Tarefas."
+            />
+          ) : snapshot.tasks.length === 0 ? (
+            <EmptyState
+              title="Nenhuma tarefa pendente"
+              description="Todas as tarefas estão concluídas e enviadas, ou ainda não há tarefas cadastradas."
+            />
+          ) : (
+            <div>
+              {snapshot.tasks.map((task) => (
+                <div key={task.id} className="ov-wait__row">
+                  <span
+                    className={`ptile ptile--sm tone--${task.priorityTone}`}
+                    aria-hidden="true"
+                  >
+                    <svg className="ico" viewBox="0 0 24 24">
+                      <rect x="4" y="4" width="16" height="16" rx="3" />
+                      <path d="m8.5 12.2 2.4 2.4 4.6-4.8" />
+                    </svg>
+                  </span>
+                  <div className="cell__text">
+                    <b>{task.description}</b>
+                    <small>{task.statusLabel}</small>
+                  </div>
+                  <StatusPill tone={task.pillTone} plain>
+                    {task.badgeLabel}
+                  </StatusPill>
+                </div>
+              ))}
+            </div>
+          )}
+        </article>
+
+        <article className="card ov-wait">
+          <div className="chead">
+            <div className="chead__text">
+              <h2>
                 <span className="live" aria-hidden="true" />
                 Compromissos
               </h2>
@@ -378,63 +434,6 @@ export function DashboardClient({
                       {item.dateLabel} · {item.statusLabel}
                     </small>
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </article>
-
-        <article className="card ov-wait">
-          <div className="chead">
-            <div className="chead__text">
-              <h2>
-                Lembretes
-                {snapshot.isDemo ? (
-                  <StatusPill tone="warn" plain>
-                    {snapshot.notice}
-                  </StatusPill>
-                ) : null}
-              </h2>
-              <p>Pendências operacionais e comerciais ativas</p>
-            </div>
-            {canViewReminders ? (
-              <Link href="/lembretes" className="linkbtn">
-                Ver lembretes
-              </Link>
-            ) : null}
-          </div>
-
-          {!canViewReminders ? (
-            <EmptyState
-              title="Acesso a lembretes restrito"
-              description="Seu perfil não possui permissão para visualizar lembretes."
-            />
-          ) : snapshot.reminders.length === 0 ? (
-            <EmptyState
-              title="Nenhum lembrete pendente"
-              description="Novos lembretes da web, do WhatsApp ou do resumo diário aparecerão aqui."
-            />
-          ) : (
-            <div>
-              {snapshot.reminders.map((rem) => (
-                <div key={rem.id} className="ov-wait__row">
-                  <span
-                    className={`ptile ptile--sm tone--${rem.priorityTone}`}
-                    aria-hidden="true"
-                  >
-                    <svg className="ico" viewBox="0 0 24 24">
-                      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-                    </svg>
-                  </span>
-                  <div className="cell__text">
-                    <b>{rem.title}</b>
-                    <small>
-                      {rem.context} · {rem.dueLabel}
-                    </small>
-                  </div>
-                  <StatusPill tone="neutral" plain>
-                    {rem.sourceLabel}
-                  </StatusPill>
                 </div>
               ))}
             </div>

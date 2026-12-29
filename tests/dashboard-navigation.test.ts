@@ -192,6 +192,7 @@ describe("SPEC-15 Dashboard em produção (SupabaseDashboardService — zero fix
     expect(snapshot.cashflow?.netBalance).toBe(0);
     expect(snapshot.appointments).toEqual([]);
     expect(snapshot.reminders).toEqual([]);
+    expect(snapshot.tasks).toEqual([]);
     expect(snapshot.notifications).toEqual([]);
   });
 
@@ -278,6 +279,32 @@ describe("SPEC-15 Dashboard em produção (SupabaseDashboardService — zero fix
             clientName: "Cliente Real Ltda",
           },
         ],
+        tasks: [
+          {
+            id: "t1",
+            description: "Comprar cabo 10mm",
+            is_completed: false,
+            is_sent: false,
+          },
+          {
+            id: "t2",
+            description: "Revisar quadro",
+            is_completed: true,
+            is_sent: false,
+          },
+          {
+            id: "t3",
+            description: "Enviar nota",
+            is_completed: false,
+            is_sent: true,
+          },
+          {
+            id: "t4",
+            description: "Tarefa finalizada",
+            is_completed: true,
+            is_sent: true,
+          },
+        ],
       },
       now,
     );
@@ -295,6 +322,32 @@ describe("SPEC-15 Dashboard em produção (SupabaseDashboardService — zero fix
     expect(snapshot.appointments).toHaveLength(1);
     expect(snapshot.reminders).toHaveLength(1);
     expect(snapshot.reminders[0].sourceLabel).toBe("WhatsApp");
+    expect(snapshot.tasks).toEqual([
+      {
+        id: "t1",
+        description: "Comprar cabo 10mm",
+        statusLabel: "Não concluída · Não enviada",
+        badgeLabel: "Pendente",
+        priorityTone: "warn",
+        pillTone: "warn",
+      },
+      {
+        id: "t2",
+        description: "Revisar quadro",
+        statusLabel: "Concluída · Não enviada",
+        badgeLabel: "Concluída",
+        priorityTone: "accent",
+        pillTone: "info",
+      },
+      {
+        id: "t3",
+        description: "Enviar nota",
+        statusLabel: "Não concluída · Enviada",
+        badgeLabel: "Enviada",
+        priorityTone: "accent",
+        pillTone: "accent",
+      },
+    ]);
     expect(snapshot.notifications.length).toBeGreaterThan(0);
   });
 
@@ -305,6 +358,7 @@ describe("SPEC-15 Dashboard em produção (SupabaseDashboardService — zero fix
       orcamentos: false,
       agenda: false,
       lembretes: false,
+      tarefas: false,
       financeiro: false,
     });
 
@@ -356,6 +410,14 @@ describe("SPEC-15 Dashboard em produção (SupabaseDashboardService — zero fix
             source_type: "manual",
           },
         ],
+        tasks: [
+          {
+            id: "t1",
+            description: "Tarefa restrita",
+            is_completed: false,
+            is_sent: false,
+          },
+        ],
       },
       new Date("2026-11-26T10:00:00-03:00"),
     );
@@ -366,6 +428,7 @@ describe("SPEC-15 Dashboard em produção (SupabaseDashboardService — zero fix
     expect(snapshot.cashflow).toBeNull();
     expect(snapshot.appointments).toEqual([]);
     expect(snapshot.reminders).toEqual([]);
+    expect(snapshot.tasks).toEqual([]);
     expect(
       buildTopbarNotifications({
         ctx: restrictedCtx,
