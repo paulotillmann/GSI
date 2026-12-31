@@ -19,6 +19,7 @@ import {
   type DashboardSnapshot,
   type QuoteStatusSlice,
   type ReminderDashboardItem,
+  type ServiceNoteDashboardItem,
   type TaskDashboardItem,
   type TopbarNotificationItem,
 } from "@/lib/dashboard/types";
@@ -89,6 +90,12 @@ export interface DashboardTaskRow {
   is_sent: boolean;
 }
 
+export interface DashboardServiceNoteRow {
+  id: string;
+  description: string;
+  is_completed: boolean;
+}
+
 export interface RealDashboardRawData {
   clients: DashboardClientRow[];
   quotes: DashboardQuoteRow[];
@@ -98,6 +105,7 @@ export interface RealDashboardRawData {
   appointments: DashboardAppointmentRow[];
   reminders: DashboardReminderRow[];
   tasks?: DashboardTaskRow[];
+  serviceNotes?: DashboardServiceNoteRow[];
 }
 
 const MONTH_SHORT_PT = [
@@ -450,6 +458,11 @@ export function buildRealDashboardSnapshot(
   const canViewAgenda = hasModulePermission(ctx, "agenda", "view");
   const canViewReminders = hasModulePermission(ctx, "lembretes", "view");
   const canViewTasks = hasModulePermission(ctx, "tarefas", "view");
+  const canViewServiceNotes = hasModulePermission(
+    ctx,
+    "anotacoes_servicos",
+    "view",
+  );
   const canViewFinance = hasModulePermission(ctx, "financeiro", "view");
 
   const kpis: DashboardKpiItem[] = [];
@@ -726,6 +739,20 @@ export function buildRealDashboardSnapshot(
         })
     : [];
 
+  const serviceNotes: ServiceNoteDashboardItem[] = canViewServiceNotes
+    ? (raw.serviceNotes ?? [])
+        .filter((item) => !item.is_completed)
+        .slice(0, 6)
+        .map((item) => ({
+          id: item.id,
+          description: item.description,
+          statusLabel: "Serviço não concluído",
+          badgeLabel: "Pendente",
+          priorityTone: "warn",
+          pillTone: "warn",
+        }))
+    : [];
+
   const notifications = buildTopbarNotifications({
     ctx,
     appointments: raw.appointments,
@@ -742,6 +769,7 @@ export function buildRealDashboardSnapshot(
     canViewAgenda,
     canViewReminders,
     canViewTasks,
+    canViewServiceNotes,
     canViewFinance,
     kpis,
     commercialSeries,
@@ -750,6 +778,7 @@ export function buildRealDashboardSnapshot(
     appointments,
     reminders,
     tasks,
+    serviceNotes,
     notifications,
   };
 }

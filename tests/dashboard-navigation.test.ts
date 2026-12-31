@@ -53,10 +53,10 @@ function buildContext(
 }
 
 describe("SPEC-02 Navegação e permissões", () => {
-  it("contém os 13 itens oficiais (incluindo Bloco de Tarefas, Estoque, Diário de Trabalho e Fluxo de Caixa Online) para administrador", () => {
+  it("contém os 14 itens oficiais (incluindo Bloco de Tarefas, Anotações de Serviços, Estoque, Diário de Trabalho e Fluxo de Caixa Online) para administrador", () => {
     const adminCtx = buildContext("administrador");
     const items = getAuthorizedNavItems(adminCtx);
-    expect(GSI_NAV_ITEMS).toHaveLength(13);
+    expect(GSI_NAV_ITEMS).toHaveLength(14);
     expect(items.map((item) => item.label)).toEqual([
       "Dashboard",
       "Clientes",
@@ -65,6 +65,7 @@ describe("SPEC-02 Navegação e permissões", () => {
       "Orçamentos e Pedidos",
       "Bloco de Notas",
       "Bloco de Tarefas",
+      "Anotações de Serviços",
       "Agenda",
       "Lembretes",
       "Diário de Trabalho",
@@ -147,6 +148,11 @@ describe("SPEC-02 Navegação e permissões", () => {
       sectionLabel: "Bloco de Tarefas",
     });
     expect(
+      resolveRouteNavigationMeta("/anotacoes-de-servicos", adminCtx),
+    ).toEqual({
+      sectionLabel: "Anotações de Serviços",
+    });
+    expect(
       resolveRouteNavigationMeta("/financeiro/fluxo-online", adminCtx),
     ).toEqual({
       sectionLabel: "Financeiro",
@@ -193,6 +199,7 @@ describe("SPEC-15 Dashboard em produção (SupabaseDashboardService — zero fix
     expect(snapshot.appointments).toEqual([]);
     expect(snapshot.reminders).toEqual([]);
     expect(snapshot.tasks).toEqual([]);
+    expect(snapshot.serviceNotes).toEqual([]);
     expect(snapshot.notifications).toEqual([]);
   });
 
@@ -305,6 +312,18 @@ describe("SPEC-15 Dashboard em produção (SupabaseDashboardService — zero fix
             is_sent: true,
           },
         ],
+        serviceNotes: [
+          {
+            id: "s1",
+            description: "Trocar disjuntor 63A",
+            is_completed: false,
+          },
+          {
+            id: "s2",
+            description: "Instalação concluída",
+            is_completed: true,
+          },
+        ],
       },
       now,
     );
@@ -348,6 +367,16 @@ describe("SPEC-15 Dashboard em produção (SupabaseDashboardService — zero fix
         pillTone: "accent",
       },
     ]);
+    expect(snapshot.serviceNotes).toEqual([
+      {
+        id: "s1",
+        description: "Trocar disjuntor 63A",
+        statusLabel: "Serviço não concluído",
+        badgeLabel: "Pendente",
+        priorityTone: "warn",
+        pillTone: "warn",
+      },
+    ]);
     expect(snapshot.notifications.length).toBeGreaterThan(0);
   });
 
@@ -359,6 +388,7 @@ describe("SPEC-15 Dashboard em produção (SupabaseDashboardService — zero fix
       agenda: false,
       lembretes: false,
       tarefas: false,
+      anotacoes_servicos: false,
       financeiro: false,
     });
 
@@ -418,6 +448,13 @@ describe("SPEC-15 Dashboard em produção (SupabaseDashboardService — zero fix
             is_sent: false,
           },
         ],
+        serviceNotes: [
+          {
+            id: "s1",
+            description: "Serviço restrito",
+            is_completed: false,
+          },
+        ],
       },
       new Date("2026-11-26T10:00:00-03:00"),
     );
@@ -429,6 +466,7 @@ describe("SPEC-15 Dashboard em produção (SupabaseDashboardService — zero fix
     expect(snapshot.appointments).toEqual([]);
     expect(snapshot.reminders).toEqual([]);
     expect(snapshot.tasks).toEqual([]);
+    expect(snapshot.serviceNotes).toEqual([]);
     expect(
       buildTopbarNotifications({
         ctx: restrictedCtx,

@@ -95,6 +95,7 @@ export function EvolutionSettingsClient({
   const [authLabel, setAuthLabel] = useState("");
   const [authFinancialAlerts, setAuthFinancialAlerts] = useState(true);
   const [authTaskAlerts, setAuthTaskAlerts] = useState(false);
+  const [authServiceNoteAlerts, setAuthServiceNoteAlerts] = useState(false);
   const [savingAuth, setSavingAuth] = useState(false);
 
   // Aba Logs Técnicos & Fila
@@ -308,6 +309,7 @@ export function EvolutionSettingsClient({
           label: authLabel,
           receivesFinancialAlerts: authFinancialAlerts,
           receivesTaskAlerts: authTaskAlerts,
+          receivesServiceNoteAlerts: authServiceNoteAlerts,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -377,6 +379,28 @@ export function EvolutionSettingsClient({
         text: !item.receivesTaskAlerts
           ? "Lista de tarefas 08h habilitada para este número."
           : "Lista de tarefas 08h desabilitada para este número.",
+      });
+      await loadAuthorizations();
+    }
+  }
+
+  async function handleToggleServiceNoteAlerts(
+    item: WhatsappAuthorizationView,
+  ) {
+    const res = await fetch("/api/admin/evolution/authorizations", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: item.id,
+        receivesServiceNoteAlerts: !item.receivesServiceNoteAlerts,
+      }),
+    });
+    if (res.ok) {
+      setFeedback({
+        kind: "good",
+        text: !item.receivesServiceNoteAlerts
+          ? "Anotações de serviços 09h habilitadas para este número."
+          : "Anotações de serviços 09h desabilitadas para este número.",
       });
       await loadAuthorizations();
     }
@@ -975,6 +999,21 @@ export function EvolutionSettingsClient({
                 <span>Recebe lista de tarefas (08h)</span>
               </label>
 
+              <label
+                className="task-modal-check"
+                style={{
+                  minHeight: 42,
+                  fontSize: "var(--fs-xs)",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={authServiceNoteAlerts}
+                  onChange={(e) => setAuthServiceNoteAlerts(e.target.checked)}
+                />
+                <span>Recebe anotações de serviços (09h)</span>
+              </label>
+
               <div style={{ display: "flex", justifyContent: "flex-end" }}>
                 <button
                   type="submit"
@@ -1008,6 +1047,7 @@ export function EvolutionSettingsClient({
                       <th>Status</th>
                       <th>Alertas 07h</th>
                       <th>Tarefas 08h</th>
+                      <th>Serviços 09h</th>
                       <th className="r">Ações</th>
                     </tr>
                   </thead>
@@ -1092,6 +1132,34 @@ export function EvolutionSettingsClient({
                             </span>
                           </div>
                         </td>
+                        <td>
+                          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                            <span
+                              className={
+                                item.receivesServiceNoteAlerts &&
+                                item.isActive &&
+                                item.userStatus === "active" &&
+                                item.hasAnotacoesServicosView
+                                  ? "pill pill--good"
+                                  : item.receivesServiceNoteAlerts
+                                    ? "pill pill--warn"
+                                    : "pill pill--plain"
+                              }
+                            >
+                              {!item.receivesServiceNoteAlerts
+                                ? "Desativado"
+                                : item.userStatus !== "active"
+                                  ? item.userStatus === "pending"
+                                    ? "Aguardando aprovação"
+                                    : "Usuário inativo"
+                                  : !item.hasAnotacoesServicosView
+                                    ? "Sem acesso Serviços"
+                                    : item.isActive
+                                      ? "Ativo 09h"
+                                      : "Pausado"}
+                            </span>
+                          </div>
+                        </td>
                         <td className="r">
                           <div
                             style={{
@@ -1117,6 +1185,17 @@ export function EvolutionSettingsClient({
                               {item.receivesTaskAlerts
                                 ? "Desligar Tarefas 08h"
                                 : "Ligar Tarefas 08h"}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn--ghost btn--sm"
+                              onClick={() =>
+                                handleToggleServiceNoteAlerts(item)
+                              }
+                            >
+                              {item.receivesServiceNoteAlerts
+                                ? "Desligar Serviços 09h"
+                                : "Ligar Serviços 09h"}
                             </button>
                             <button
                               type="button"

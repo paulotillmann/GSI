@@ -33,11 +33,12 @@ export async function GET() {
       { data: allProfiles },
       { data: finPerms },
       { data: taskPerms },
+      { data: serviceNotePerms },
     ] = await Promise.all([
       supabase
         .from("whatsapp_agent_authorizations")
         .select(
-          "id, user_id, phone_e164, label, is_active, receives_financial_alerts, receives_task_alerts, verified_at, updated_at",
+          "id, user_id, phone_e164, label, is_active, receives_financial_alerts, receives_task_alerts, receives_service_note_alerts, verified_at, updated_at",
         )
         .eq("organization_id", ctx.organizationId)
         .order("created_at", { ascending: false }),
@@ -61,6 +62,11 @@ export async function GET() {
         .select("user_id, can_view")
         .eq("organization_id", ctx.organizationId)
         .eq("module_key", "tarefas"),
+      supabase
+        .from("module_permissions")
+        .select("user_id, can_view")
+        .eq("organization_id", ctx.organizationId)
+        .eq("module_key", "anotacoes_servicos"),
     ]);
 
     if (authErr || memErr) {
@@ -79,6 +85,9 @@ export async function GET() {
     const taskViewSet = new Set(
       (taskPerms ?? []).filter((p) => p.can_view).map((p) => p.user_id),
     );
+    const serviceNoteViewSet = new Set(
+      (serviceNotePerms ?? []).filter((p) => p.can_view).map((p) => p.user_id),
+    );
 
     const authorizations: WhatsappAuthorizationView[] = (authRows ?? []).map(
       (row) => {
@@ -94,11 +103,15 @@ export async function GET() {
           isActive: row.is_active,
           receivesFinancialAlerts: row.receives_financial_alerts,
           receivesTaskAlerts: row.receives_task_alerts,
+          receivesServiceNoteAlerts: row.receives_service_note_alerts,
           userStatus: prof?.status ?? "disabled",
           hasFinanceiroView:
             prof?.role === "administrador" || finViewSet.has(row.user_id),
           hasTarefasView:
             prof?.role === "administrador" || taskViewSet.has(row.user_id),
+          hasAnotacoesServicosView:
+            prof?.role === "administrador" ||
+            serviceNoteViewSet.has(row.user_id),
           verifiedAt: row.verified_at,
           updatedAt: row.updated_at,
         };
@@ -130,6 +143,7 @@ export async function POST(request: NextRequest) {
       label?: string;
       receivesFinancialAlerts?: boolean;
       receivesTaskAlerts?: boolean;
+      receivesServiceNoteAlerts?: boolean;
     };
 
     const userId = String(body.userId ?? "").trim();
@@ -143,6 +157,10 @@ export async function POST(request: NextRequest) {
       body.receivesTaskAlerts === undefined
         ? false
         : Boolean(body.receivesTaskAlerts);
+    const receivesServiceNoteAlerts =
+      body.receivesServiceNoteAlerts === undefined
+        ? false
+        : Boolean(body.receivesServiceNoteAlerts);
 
     if (!userId) {
       throw new AppError("VALIDATION_ERROR", "Selecione o usuário responsável.");
@@ -155,30 +173,41 @@ export async function POST(request: NextRequest) {
     }
 
     const supabase = await createSupabaseServerClient();
-    const [{ data: profile }, { data: finPerm }, { data: taskPerm }] =
-      await Promise.all([
-        supabase
-          .from("profiles")
-          .select("user_id, name, email, role, status")
-          .eq("user_id", userId)
-          .eq("organization_id", ctx.organizationId)
-          .eq("status", "active")
-          .maybeSingle(),
-        supabase
-          .from("module_permissions")
-          .select("can_view")
-          .eq("organization_id", ctx.organizationId)
-          .eq("user_id", userId)
-          .eq("module_key", "financeiro")
-          .maybeSingle(),
-        supabase
-          .from("module_permissions")
-          .select("can_view")
-          .eq("organization_id", ctx.organizationId)
-          .eq("user_id", userId)
-          .eq("module_key", "tarefas")
-          .maybeSingle(),
-      ]);
+    const [
+      { data: profile },
+      { data: finPerm },
+      { data: taskPerm },
+      { data: serviceNotePerm },
+    ] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("user_id, name, email, role, status")
+        .eq("user_id", userId)
+        .eq("organization_id", ctx.organizationId)
+        .eq("status", "active")
+        .maybeSingle(),
+      supabase
+        .from("module_permissions")
+        .select("can_view")
+        .eq("organization_id", ctx.organizationId)
+        .eq("user_id", userId)
+        .eq("module_key", "financeiro")
+        .maybeSingle(),
+      supabase
+        .from("module_permissions")
+        .select("can_view")
+        .eq("organization_id", ctx.organizationId)
+        .eq("user_id", userId)
+        .eq("module_key", "tarefas")
+        .maybeSingle(),
+      supabase
+        .from("module_permissions")
+        .select("can_view")
+        .eq("organization_id", ctx.organizationId)
+        .eq("user_id", userId)
+        .eq("module_key", "anotacoes_servicos")
+        .maybeSingle(),
+    ]);
 
     if (!profile) {
       throw new AppError(
@@ -199,6 +228,7 @@ export async function POST(request: NextRequest) {
           is_active: true,
           receives_financial_alerts: receivesFinancialAlerts,
           receives_task_alerts: receivesTaskAlerts,
+          receives_service_note_alerts: receivesServiceNoteAlerts,
           verified_at: nowIso,
           created_by: ctx.userId,
           updated_by: ctx.userId,
@@ -206,7 +236,7 @@ export async function POST(request: NextRequest) {
         { onConflict: "organization_id,phone_e164" },
       )
       .select(
-        "id, user_id, phone_e164, label, is_active, receives_financial_alerts, receives_task_alerts, verified_at, updated_at",
+        "id, user_id, phone_e164, label, is_active, receives_financial_alerts, receives_task_alerts, receives_service_note_alerts, verified_at, updated_at",
       )
       .single();
 
@@ -229,6 +259,7 @@ export async function POST(request: NextRequest) {
         is_active: saved.is_active,
         receives_financial_alerts: saved.receives_financial_alerts,
         receives_task_alerts: saved.receives_task_alerts,
+        receives_service_note_alerts: saved.receives_service_note_alerts,
       },
     });
 
@@ -243,11 +274,14 @@ export async function POST(request: NextRequest) {
       isActive: saved.is_active,
       receivesFinancialAlerts: saved.receives_financial_alerts,
       receivesTaskAlerts: saved.receives_task_alerts,
+      receivesServiceNoteAlerts: saved.receives_service_note_alerts,
       userStatus: profile.status,
       hasFinanceiroView:
         profile.role === "administrador" || Boolean(finPerm?.can_view),
       hasTarefasView:
         profile.role === "administrador" || Boolean(taskPerm?.can_view),
+      hasAnotacoesServicosView:
+        profile.role === "administrador" || Boolean(serviceNotePerm?.can_view),
       verifiedAt: saved.verified_at,
       updatedAt: saved.updated_at,
     };
@@ -267,6 +301,7 @@ export async function PATCH(request: NextRequest) {
       isActive?: boolean;
       receivesFinancialAlerts?: boolean;
       receivesTaskAlerts?: boolean;
+      receivesServiceNoteAlerts?: boolean;
     };
 
     const id = String(body.id ?? "").trim();
@@ -276,7 +311,8 @@ export async function PATCH(request: NextRequest) {
     if (
       body.isActive === undefined &&
       body.receivesFinancialAlerts === undefined &&
-      body.receivesTaskAlerts === undefined
+      body.receivesTaskAlerts === undefined &&
+      body.receivesServiceNoteAlerts === undefined
     ) {
       throw new AppError(
         "VALIDATION_ERROR",
@@ -288,6 +324,7 @@ export async function PATCH(request: NextRequest) {
       is_active?: boolean;
       receives_financial_alerts?: boolean;
       receives_task_alerts?: boolean;
+      receives_service_note_alerts?: boolean;
       updated_by: string;
     } = {
       updated_by: ctx.userId,
@@ -299,6 +336,11 @@ export async function PATCH(request: NextRequest) {
     if (body.receivesTaskAlerts !== undefined) {
       patch.receives_task_alerts = Boolean(body.receivesTaskAlerts);
     }
+    if (body.receivesServiceNoteAlerts !== undefined) {
+      patch.receives_service_note_alerts = Boolean(
+        body.receivesServiceNoteAlerts,
+      );
+    }
 
     const supabase = await createSupabaseServerClient();
     const { data: updated, error } = await supabase
@@ -306,7 +348,9 @@ export async function PATCH(request: NextRequest) {
       .update(patch)
       .eq("id", id)
       .eq("organization_id", ctx.organizationId)
-      .select("id, is_active, receives_financial_alerts, receives_task_alerts")
+      .select(
+        "id, is_active, receives_financial_alerts, receives_task_alerts, receives_service_note_alerts",
+      )
       .maybeSingle();
 
     if (error || !updated) {
@@ -326,6 +370,7 @@ export async function PATCH(request: NextRequest) {
         is_active: updated.is_active,
         receives_financial_alerts: updated.receives_financial_alerts,
         receives_task_alerts: updated.receives_task_alerts,
+        receives_service_note_alerts: updated.receives_service_note_alerts,
       },
     });
 

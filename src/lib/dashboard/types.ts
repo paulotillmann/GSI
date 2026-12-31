@@ -74,6 +74,15 @@ export interface TaskDashboardItem {
   pillTone: "neutral" | "info" | "accent" | "good" | "warn";
 }
 
+export interface ServiceNoteDashboardItem {
+  id: string;
+  description: string;
+  statusLabel: string;
+  badgeLabel: string;
+  priorityTone: "accent" | "warn" | "bad";
+  pillTone: "neutral" | "info" | "accent" | "good" | "warn";
+}
+
 export interface TopbarNotificationItem {
   id: string;
   title: string;
@@ -91,6 +100,7 @@ export interface DashboardSnapshot {
   canViewAgenda: boolean;
   canViewReminders: boolean;
   canViewTasks: boolean;
+  canViewServiceNotes: boolean;
   canViewFinance: boolean;
   kpis: DashboardKpiItem[];
   commercialSeries: Record<CommercialPeriodKey, CommercialBarPoint[]> | null;
@@ -110,6 +120,7 @@ export interface DashboardSnapshot {
   appointments: AppointmentDashboardItem[];
   reminders: ReminderDashboardItem[];
   tasks: TaskDashboardItem[];
+  serviceNotes: ServiceNoteDashboardItem[];
   notifications: TopbarNotificationItem[];
 }
 

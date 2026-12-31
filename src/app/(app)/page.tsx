@@ -95,9 +95,13 @@ export default async function HomePage() {
       firstName={firstName}
       organizationName={ctx.organizationName}
       snapshot={snapshot}
-      canViewAgenda={hasModulePermission(ctx, "agenda", "view")}
       canViewQuotes={hasModulePermission(ctx, "orcamentos", "view")}
       canViewTasks={hasModulePermission(ctx, "tarefas", "view")}
+      canViewServiceNotes={hasModulePermission(
+        ctx,
+        "anotacoes_servicos",
+        "view",
+      )}
       isAdmin={ctx.role === "administrador"}
     />
   );

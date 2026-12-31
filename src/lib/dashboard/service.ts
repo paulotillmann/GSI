@@ -15,6 +15,7 @@ import {
   type DashboardOrderRow,
   type DashboardQuoteRow,
   type DashboardReminderRow,
+  type DashboardServiceNoteRow,
   type DashboardTaskRow,
 } from "@/lib/dashboard/projection";
 import type {
@@ -179,6 +180,30 @@ async function fetchPendingTasks(
   }));
 }
 
+async function fetchPendingServiceNotes(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  organizationId: string,
+  limit = 6,
+): Promise<DashboardServiceNoteRow[]> {
+  const { data: rows, error } = await supabase
+    .from("service_notes")
+    .select("id, description, is_completed")
+    .eq("organization_id", organizationId)
+    .eq("is_completed", false)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error || !rows || rows.length === 0) {
+    return [];
+  }
+
+  return rows.map((row) => ({
+    id: row.id,
+    description: row.description,
+    is_completed: row.is_completed,
+  }));
+}
+
 /**
  * Implementação produtiva real do Dashboard (SPEC-15).
  * Consulta exclusivamente tabelas reais via Supabase SSR sob RLS e respeita
@@ -199,6 +224,11 @@ export class SupabaseDashboardService implements DashboardDataProvider {
     const canViewAgenda = hasModulePermission(ctx, "agenda", "view");
     const canViewReminders = hasModulePermission(ctx, "lembretes", "view");
     const canViewTasks = hasModulePermission(ctx, "tarefas", "view");
+    const canViewServiceNotes = hasModulePermission(
+      ctx,
+      "anotacoes_servicos",
+      "view",
+    );
     const canViewFinance = hasModulePermission(ctx, "financeiro", "view");
 
     const [
@@ -210,6 +240,7 @@ export class SupabaseDashboardService implements DashboardDataProvider {
       appointments,
       reminders,
       tasks,
+      serviceNotes,
     ] = await Promise.all([
       canViewCrm
         ? supabase
@@ -255,6 +286,9 @@ export class SupabaseDashboardService implements DashboardDataProvider {
       canViewTasks
         ? fetchPendingTasks(supabase, ctx.organizationId, 6)
         : Promise.resolve([] as DashboardTaskRow[]),
+      canViewServiceNotes
+        ? fetchPendingServiceNotes(supabase, ctx.organizationId, 6)
+        : Promise.resolve([] as DashboardServiceNoteRow[]),
     ]);
 
     return buildRealDashboardSnapshot(
@@ -268,6 +302,7 @@ export class SupabaseDashboardService implements DashboardDataProvider {
         appointments,
         reminders,
         tasks,
+        serviceNotes,
       },
       now,
     );
@@ -340,6 +375,7 @@ export class MockDashboardService implements DashboardDataProvider {
       canViewAgenda: true,
       canViewReminders: true,
       canViewTasks: false,
+      canViewServiceNotes: false,
       canViewFinance,
       kpis,
       commercialSeries: DASHBOARD_DEMO_DATASET.commercialSeries,
@@ -348,6 +384,7 @@ export class MockDashboardService implements DashboardDataProvider {
       appointments: DASHBOARD_DEMO_DATASET.appointments,
       reminders: DASHBOARD_DEMO_DATASET.reminders,
       tasks: [],
+      serviceNotes: [],
       notifications: DASHBOARD_DEMO_DATASET.notifications,
     };
   }

@@ -69,6 +69,14 @@ export function ModuleIcon({
           <path d="m8 12 2.5 2.5L16 9" />
         </svg>
       );
+    case "anotacoes_servicos":
+      return (
+        <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="5" y="4" width="14" height="17" rx="2.5" />
+          <path d="M9 2.5h6a1 1 0 0 1 1 1V5H8V3.5a1 1 0 0 1 1-1Z" />
+          <path d="M9 11h6M9 15h4" />
+        </svg>
+      );
     case "lembretes":
       return (
         <svg className={className} viewBox="0 0 24 24" aria-hidden="true">

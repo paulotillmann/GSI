@@ -42,9 +42,11 @@ export interface WhatsappAuthorizationView {
   isActive: boolean;
   receivesFinancialAlerts: boolean;
   receivesTaskAlerts: boolean;
+  receivesServiceNoteAlerts: boolean;
   userStatus: string;
   hasFinanceiroView: boolean;
   hasTarefasView: boolean;
+  hasAnotacoesServicosView: boolean;
   verifiedAt: string | null;
   updatedAt: string;
 }

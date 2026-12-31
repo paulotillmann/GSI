@@ -654,6 +654,7 @@ export interface Database {
           is_active: boolean;
           receives_financial_alerts: boolean;
           receives_task_alerts: boolean;
+          receives_service_note_alerts: boolean;
           verified_at: string | null;
           created_by: string | null;
           updated_by: string | null;
@@ -669,6 +670,7 @@ export interface Database {
           is_active?: boolean;
           receives_financial_alerts?: boolean;
           receives_task_alerts?: boolean;
+          receives_service_note_alerts?: boolean;
           verified_at?: string | null;
           created_by?: string | null;
           updated_by?: string | null;
@@ -684,6 +686,7 @@ export interface Database {
           is_active?: boolean;
           receives_financial_alerts?: boolean;
           receives_task_alerts?: boolean;
+          receives_service_note_alerts?: boolean;
           verified_at?: string | null;
           created_by?: string | null;
           updated_by?: string | null;
@@ -2306,6 +2309,39 @@ export interface Database {
           description?: string;
           is_completed?: boolean;
           is_sent?: boolean;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      service_notes: {
+        Row: {
+          id: string;
+          organization_id: string;
+          description: string;
+          is_completed: boolean;
+          created_by: string | null;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          description: string;
+          is_completed?: boolean;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          description?: string;
+          is_completed?: boolean;
           created_by?: string | null;
           updated_by?: string | null;
           created_at?: string;

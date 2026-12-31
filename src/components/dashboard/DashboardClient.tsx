@@ -19,9 +19,9 @@ interface DashboardClientProps {
   firstName: string;
   organizationName: string;
   snapshot: DashboardSnapshot;
-  canViewAgenda: boolean;
   canViewQuotes: boolean;
   canViewTasks: boolean;
+  canViewServiceNotes: boolean;
   isAdmin: boolean;
 }
 
@@ -64,9 +64,9 @@ export function DashboardClient({
   firstName,
   organizationName,
   snapshot,
-  canViewAgenda,
   canViewQuotes,
   canViewTasks,
+  canViewServiceNotes,
   isAdmin,
 }: DashboardClientProps) {
   const [period, setPeriod] = useState<CommercialPeriodKey>("6m");
@@ -271,10 +271,10 @@ export function DashboardClient({
         </article>
       </section>
 
-      {/* Linha B: Entradas e Saídas + Tarefas + Compromissos */}
+      {/* Linha B: Entradas e Saídas + Tarefas + Anotações de Serviços */}
       <section
         className="ov-row ov-row--b"
-        aria-label="Fluxo financeiro e agenda operacional"
+        aria-label="Fluxo financeiro e acompanhamento operacional"
       >
         <article className="card">
           <div className="chead">
@@ -390,50 +390,53 @@ export function DashboardClient({
           <div className="chead">
             <div className="chead__text">
               <h2>
-                <span className="live" aria-hidden="true" />
-                Compromissos
+                Anotações de Serviços
+                {snapshot.isDemo ? (
+                  <StatusPill tone="warn" plain>
+                    {snapshot.notice}
+                  </StatusPill>
+                ) : null}
               </h2>
-              <p>Próximas visitas e reuniões · fuso America/Sao_Paulo</p>
+              <p>Serviços pendentes de conclusão</p>
             </div>
-            {canViewAgenda ? (
-              <Link href="/agenda" className="linkbtn">
-                Ver agenda
+            {canViewServiceNotes ? (
+              <Link href="/anotacoes-de-servicos" className="linkbtn">
+                Ver serviços
               </Link>
             ) : null}
           </div>
 
-          {!canViewAgenda ? (
+          {!canViewServiceNotes ? (
             <EmptyState
-              title="Acesso à agenda restrito"
-              description="Seu perfil não possui permissão para visualizar compromissos da agenda."
+              title="Acesso a serviços restrito"
+              description="Seu perfil não possui permissão para visualizar Anotações de Serviços."
             />
-          ) : snapshot.appointments.length === 0 ? (
+          ) : snapshot.serviceNotes.length === 0 ? (
             <EmptyState
-              title="Nenhum compromisso agendado"
-              description="Quando houver visitas técnicas ou reuniões programadas, elas aparecerão aqui."
+              title="Nenhum serviço pendente"
+              description="Todos os serviços estão concluídos ou ainda não há anotações cadastradas."
             />
           ) : (
-            <div className="ov-feed__list">
-              {snapshot.appointments.map((item) => (
-                <div key={item.id} className="ov-feed__row">
-                  <span className="ptile ptile--sm" aria-hidden="true">
+            <div>
+              {snapshot.serviceNotes.map((item) => (
+                <div key={item.id} className="ov-wait__row">
+                  <span
+                    className={`ptile ptile--sm tone--${item.priorityTone}`}
+                    aria-hidden="true"
+                  >
                     <svg className="ico" viewBox="0 0 24 24">
-                      <rect x="3" y="5" width="18" height="16" rx="2.5" />
-                      <path d="M8 3v4M16 3v4M3 10h18" />
+                      <rect x="5" y="4" width="14" height="17" rx="2.5" />
+                      <path d="M9 2.5h6a1 1 0 0 1 1 1V5H8V3.5a1 1 0 0 1 1-1Z" />
+                      <path d="M9 11h6M9 15h4" />
                     </svg>
                   </span>
                   <div className="cell__text">
-                    <b>
-                      {item.title} <small>· {item.technicianName}</small>
-                    </b>
-                    <small>{item.clientName}</small>
+                    <b>{item.description}</b>
+                    <small>{item.statusLabel}</small>
                   </div>
-                  <div className="ov-feed__end">
-                    <b>{item.timeWindow}</b>
-                    <small>
-                      {item.dateLabel} · {item.statusLabel}
-                    </small>
-                  </div>
+                  <StatusPill tone={item.pillTone} plain>
+                    {item.badgeLabel}
+                  </StatusPill>
                 </div>
               ))}
             </div>
